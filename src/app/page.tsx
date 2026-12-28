@@ -23,10 +23,10 @@ export default function HomePage() {
               Test sample agents
             </Link>
             <Link
-              href="/agent-test"
+              href="/leak-report"
               className="cf-btn cf-btn-secondary px-5 text-base"
             >
-              Enter your own rules
+              Check past orders
             </Link>
           </div>
 

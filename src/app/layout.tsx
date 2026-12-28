@@ -42,6 +42,9 @@ export default function RootLayout({
               <Link href="/agent-test" className="cf-btn cf-btn-ghost text-sm">
                 Agent test
               </Link>
+              <Link href="/leak-report" className="cf-btn cf-btn-ghost text-sm">
+                Check past orders
+              </Link>
             </nav>
           </div>
         </header>

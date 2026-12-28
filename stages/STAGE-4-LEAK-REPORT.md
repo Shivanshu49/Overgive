@@ -8,7 +8,7 @@ loss. The files stay in the browser.
 - [x] **4.1 Import.** Parse and validate both files. Report row problems.
   *Check:* good files have no problems. Bad files match
   `fixtures/stage1-bad/expected.json`.
-- [ ] **4.2 Worker and upload.** Add the "Check past orders" action on the
+- [x] **4.2 Worker and upload.** Add the "Check past orders" action on the
   Start screen, file areas, limits, templates, progress and the check screen.
   *Check:* the page responds while a 50,000-row file loads.
 - [ ] **4.3 Report screen.** Add sample data, floor input, main number, groups,
