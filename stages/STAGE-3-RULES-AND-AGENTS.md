@@ -12,7 +12,7 @@ the model name in an environment variable.
 ## Part A: read rules
 - [x] **3.1 Extraction schema.** Each rule has the Stage 2 fields, an exact
   `quote`, and a list of possible readings. Unread text goes in `unparsed`.
-- [ ] **3.2 Server route.** Follow `docs/07-SECURITY-AND-LAUNCH.md`.
+- [x] **3.2 Server route.** Follow `docs/07-SECURITY-AND-LAUNCH.md`.
   *Check:* input limit, timeout, bad output and rate limit have tests.
 - [ ] **3.3 Quote check.** Reject a rule if its quote is not in the source text.
 - [ ] **3.4 Confirmation screen.** Show each quote beside its rule. The user
