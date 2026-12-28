@@ -23,7 +23,7 @@ a loss before launch.
 - [x] **2.8 Start screen and sample agents.** "Test sample agents" loads promo,
   delivery and support rules and shows the loss path.
   *Check:* the loss path opens in one click.
-- [ ] **2.9 Browser tests.** Set up Playwright. Test the sample, rule form,
+- [x] **2.9 Browser tests.** Set up Playwright. Test the sample, rule form,
   result and shared limit.
   *Check:* `npm run check` and `npm run test:e2e` pass.
 

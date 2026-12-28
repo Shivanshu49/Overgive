@@ -145,9 +145,16 @@ export function AgentTestWorkspace({
           setCost(next.cost);
           setFloor(next.floor);
           setMaxSteps(next.maxSteps);
+          setResult(null);
         }}
-        onEventsChange={setEvents}
-        onRulesChange={setRules}
+        onEventsChange={(nextEvents) => {
+          setEvents(nextEvents);
+          setResult(null);
+        }}
+        onRulesChange={(nextRules) => {
+          setRules(nextRules);
+          setResult(null);
+        }}
         onRunSearch={() =>
           executeSearch({ price, cost, floor, maxSteps, events, rules })
         }

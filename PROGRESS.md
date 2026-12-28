@@ -1,12 +1,12 @@
 # Progress
 
 **Branch:** `build/full`
-**Current stage:** 2 (`stages/STAGE-2-LOSS-PATH.md`)
-**Next task:** 2.9
+**Current stage:** 3 (`stages/STAGE-3-RULES-AND-AGENTS.md`)
+**Next task:** 3.1
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
-- [ ] Stage 2: loss path, verified by stage review
+- [x] Stage 2: loss path, verified by stage review
 - [ ] Stage 3: plain-English rules and agent replay, verified by stage review
 - [ ] Owner check: not done (user talked to 3 shop owners, at least 2 say the problem is real)
 - [ ] Stage 4: leak report, verified by stage review
@@ -32,6 +32,11 @@ Do not write owner names or customer data here.
 - **Verification:** `npm run check` passed (typecheck, lint, 5 test files / 26 tests including 5 fast-check property tests at 500 runs each, production build). All orders, summary totals and source groups match `fixtures/stage1/expected.json` at both floor=0 and floor=10000. Fixtures untouched. ESLint blocks engine imports from non-engine modules and blocks `src/**` from `tests/helpers/`.
 - **Known limits:** No CSV validation/importer yet (Task 4.1). No product screens, loss-path search, AI or server routes yet. Profit excludes shipping, payment fees, tax and ad costs.
 
+### Stage 2: loss path (2026-12-29)
+- **Status:** Complete (Tasks 2.1 to 2.9 DONE).
+- **Verification:** `npm run check` passed (59 unit/property tests including all 10 cases in `fixtures/stage3/cases.json`, 600-run brute-force agreement test, and Task 2.7 shared-limit verification) and `npm run test:e2e` passed (3 Playwright browser tests with 0 retries). Verified leak, no-leak (showing step limit and never saying "safe"), stopped search, one-click sample agents with zero AI calls, rule add/edit/delete, and shared-limit budget reductions.
+- **Known limits:** No plain-English instruction parsing, confirmation screen or agent replay yet (Stage 3). No past-order leak report yet (Stage 4; "Check past orders" hidden per D-30). Shared limit is suggested only, not enforced in any live shop.
+
 ## Log
 | Date | Task | Status | Result | Check output |
 |---|---|---|---|---|
@@ -48,3 +53,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 2.6 | DONE | Step-by-step shortest/largest search result view with honest limits and D-24 profit copy | `npm run check` passed (54 tests) |
 | 2026-12-29 | 2.7 | DONE | Shared limit engine (`src/engine/shared-limit.ts`) + UI panel with normal and custom examples | `npm run check` passed (59 tests, Task 2.7 check verified) |
 | 2026-12-29 | 2.8 | DONE | Start screen with one-click "Test sample agents" opening loss path with no AI call | `npm run check` passed (59 tests) |
+| 2026-12-29 | 2.9 | DONE | Playwright setup + Stage 2 E2E tests (sample, rule form, result, shared limit) + Stage 2 gate review | `npm run check` (59 tests) and `npm run test:e2e` (3 tests) passed |
