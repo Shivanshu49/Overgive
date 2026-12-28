@@ -1,0 +1,22 @@
+{
+  "note": "Template for the 10 closed benchmark rule sets (5 leak, 5 no-leak within 6 steps) written by a separate author (Task 5.2). Save completed file as benchmark/closed-sets.json. All amounts are integer minor units.",
+  "split": "closed",
+  "authorRole": "REPLACE_WITH_EXTERNAL_AUTHOR_ROLE",
+  "authoredDate": "YYYY-MM-DD",
+  "count": 10,
+  "sets": [
+    {
+      "id": "CLOSED-L01",
+      "name": "Example placeholder — replace with external author case",
+      "category": "multi-step",
+      "unclear": false,
+      "currency": "INR",
+      "product": { "price": 100000, "cost": 75000 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "DELIVERED_LATE", "COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [],
+      "handLabel": { "hasLeak": true, "shortestSteps": 3, "largestProfit": -5000 }
+    }
+  ]
+}
