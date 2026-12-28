@@ -12,7 +12,7 @@ live AI runs, Upstash/Sentry/Vercel accounts, deployment, video recording) as
   them closed until the code is final. Record this process.
 - [x] **5.3 Labels.** Set labels by hand and check them with the separate
   brute-force code. Do not use Crossfire results as labels.
-- [ ] **5.4 Baseline.** Give one AI prompt the same rules, product, events, step
+- [x] **5.4 Baseline.** Give one AI prompt the same rules, product, events, step
   limit and question. Publish the prompt, model and settings. Use a serious
   prompt, not a weak one.
 - [ ] **5.5 Results.** Run AI steps 3 times. Publish counts, precision, recall,
