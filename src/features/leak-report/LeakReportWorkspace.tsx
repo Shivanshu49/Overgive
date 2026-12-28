@@ -1,7 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildReport } from "@/engine/report";
+import { buildAgentTestSourcesHref } from "@/features/agent-test/source-prefill";
 import {
   type ImportProgress,
   type ImportSummary,
@@ -23,6 +25,7 @@ import {
 const PROBLEMS_PER_PAGE = 50;
 
 export function LeakReportWorkspace() {
+  const router = useRouter();
   const [ordersFileName, setOrdersFileName] = useState<string | null>(null);
   const [giveawaysFileName, setGiveawaysFileName] = useState<string | null>(null);
   const [ordersCsv, setOrdersCsv] = useState<string | null>(null);
@@ -498,7 +501,13 @@ export function LeakReportWorkspace() {
 
       {report && confirmedPartial && (
         <div className="mt-6">
-          <LeakReportView report={report} onFloorChange={setFloor} />
+          <LeakReportView
+            report={report}
+            onFloorChange={setFloor}
+            onOpenSourcesInAgentTest={(sources) => {
+              router.push(buildAgentTestSourcesHref(sources));
+            }}
+          />
         </div>
       )}
     </div>

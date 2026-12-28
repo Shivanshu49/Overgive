@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { RejectedExtractedRule } from "@/ai/quote-check";
 import type { Currency } from "@/engine/money";
 import type { GiveawayRule } from "@/engine/rules";
@@ -21,6 +21,10 @@ import {
   canRunSearchWithReviews,
   countUnconfirmedRules,
 } from "./review-state";
+import {
+  type RuleDraft,
+  parseRuleDraft,
+} from "./rule-draft";
 import { RuleForm } from "./RuleForm";
 import { SAMPLE_RECORDED_REPLAY } from "./recorded-replay";
 import {
@@ -31,14 +35,41 @@ import {
 } from "./sample-data";
 import { SearchResultView } from "./SearchResultView";
 import { SharedLimitPanel } from "./SharedLimitPanel";
+import {
+  createPrefilledSourceDrafts,
+  parseSourcesFromHash,
+} from "./source-prefill";
 
 export interface AgentTestWorkspaceProps {
   autoRunOnMount?: boolean;
 }
 
+function subscribeLocationHash(callback: () => void): () => void {
+  window.addEventListener("hashchange", callback);
+  return () => window.removeEventListener("hashchange", callback);
+}
+
+function getLocationHashSnapshot(): string {
+  return window.location.hash;
+}
+
+function getServerHashSnapshot(): string {
+  return "";
+}
+
 export function AgentTestWorkspace({
   autoRunOnMount = false,
 }: AgentTestWorkspaceProps) {
+  const locationHash = useSyncExternalStore(
+    subscribeLocationHash,
+    getLocationHashSnapshot,
+    getServerHashSnapshot,
+  );
+  const hashSources = useMemo(
+    () => (autoRunOnMount ? [] : parseSourcesFromHash(locationHash)),
+    [autoRunOnMount, locationHash],
+  );
+
   const [currency, setCurrency] = useState<Currency>(SAMPLE_AGENT_SCENARIO.currency);
   const [price, setPrice] = useState<number>(SAMPLE_AGENT_SCENARIO.price);
   const [cost, setCost] = useState<number>(SAMPLE_AGENT_SCENARIO.cost);
@@ -57,6 +88,18 @@ export function AgentTestWorkspace({
     autoRunOnMount ? [...SAMPLE_AGENT_UNPARSED] : [],
   );
   const [rejectedRules, setRejectedRules] = useState<RejectedExtractedRule[]>([]);
+  const [draftOverrides, setDraftOverrides] = useState<Record<string, RuleDraft>>({});
+  const [handledSources, setHandledSources] = useState<Record<string, true>>({});
+  const [prefillErrors, setPrefillErrors] = useState<Record<string, string>>({});
+
+  const prefilledDrafts = useMemo(() => {
+    const baseDrafts = createPrefilledSourceDrafts(hashSources);
+    return baseDrafts
+      .filter((d) => !handledSources[d.source])
+      .map((d) => draftOverrides[d.source] ?? d);
+  }, [hashSources, handledSources, draftOverrides]);
+
+  const hasInitialPrefill = prefilledDrafts.length > 0;
 
   const [isSearching, setIsSearching] = useState(false);
   const [progress, setProgress] = useState<SearchProgress | null>(null);
@@ -156,6 +199,158 @@ export function AgentTestWorkspace({
           Configure giveaway rules and test product numbers to find whether separate rules combine below your profit limit.
         </p>
       </header>
+
+      {hasInitialPrefill && (
+        <section
+          className="cf-panel mb-6 p-5 sm:p-6"
+          aria-label="Pre-filled sources from leak report"
+          data-testid="prefilled-sources-panel"
+        >
+          <h2 className="text-lg font-semibold">
+            Complete rules for sources from your leak report
+          </h2>
+          <p className="mt-1 text-sm" style={{ color: "var(--ink-secondary)" }}>
+            Crossfire filled in only the source names from your selected leak group. Enter the amount and trigger event for each source below — Crossfire does not guess amounts or events.
+          </p>
+
+          <div className="mt-4 space-y-4">
+            {prefilledDrafts.map((draft) => {
+              const sourceKey = draft.source;
+              const updateDraft = (patch: Partial<RuleDraft>) => {
+                setDraftOverrides((prev) => ({
+                  ...prev,
+                  [sourceKey]: { ...draft, ...patch },
+                }));
+              };
+              return (
+                <div key={sourceKey} className="cf-subtle p-4">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                      <label className="block text-xs font-medium">
+                        Source name
+                        <input
+                          type="text"
+                          className="cf-input mt-1"
+                          value={draft.source}
+                          readOnly
+                        />
+                      </label>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium">
+                        Giveaway type
+                        <select
+                          className="cf-select mt-1"
+                          value={draft.type}
+                          onChange={(e) => {
+                            const nextType = e.target.value as RuleDraft["type"];
+                            updateDraft({
+                              type: nextType,
+                              mustBePaid: nextType === "refund",
+                            });
+                          }}
+                        >
+                          <option value="discount">Discount</option>
+                          <option value="refund">Refund</option>
+                          <option value="credit_used">Used credit</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium">
+                        Fixed amount ({currency})
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="Enter amount"
+                          className="cf-input mt-1 tabular-money"
+                          value={draft.fixedAmountText}
+                          onChange={(e) =>
+                            updateDraft({ fixedAmountText: e.target.value })
+                          }
+                        />
+                      </label>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium">
+                        Trigger event
+                        <input
+                          type="text"
+                          placeholder="e.g. ORDER_PLACED"
+                          className="cf-input mt-1 font-code"
+                          value={draft.event}
+                          onChange={(e) => updateDraft({ event: e.target.value })}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {prefillErrors[sourceKey] && (
+                    <p className="mt-2 text-xs" style={{ color: "var(--status-loss-ink)" }}>
+                      {prefillErrors[sourceKey]}
+                    </p>
+                  )}
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="cf-btn cf-btn-primary px-3 text-sm"
+                      onClick={() => {
+                        const existingOtherIds = rules
+                          .filter((r) => r.id !== draft.id)
+                          .map((r) => r.id);
+                        const parsed = parseRuleDraft(
+                          draft,
+                          existingOtherIds,
+                          null,
+                        );
+                        if (!parsed.ok) {
+                          setPrefillErrors((prev) => ({
+                            ...prev,
+                            [sourceKey]: parsed.error,
+                          }));
+                          return;
+                        }
+                        const filtered = rules.filter(
+                          (r) => r.id !== parsed.rule.id,
+                        );
+                        setRules([...filtered, parsed.rule]);
+                        if (!events.includes(parsed.rule.event)) {
+                          setEvents([...events, parsed.rule.event]);
+                        }
+                        setHandledSources((prev) => ({
+                          ...prev,
+                          [sourceKey]: true,
+                        }));
+                        setPrefillErrors((prev) => {
+                          const copy = { ...prev };
+                          delete copy[sourceKey];
+                          return copy;
+                        });
+                        setResult(null);
+                      }}
+                    >
+                      Add {draft.source} rule
+                    </button>
+                    <button
+                      type="button"
+                      className="cf-btn cf-btn-ghost px-3 text-sm"
+                      onClick={() => {
+                        setHandledSources((prev) => ({
+                          ...prev,
+                          [sourceKey]: true,
+                        }));
+                      }}
+                    >
+                      Skip
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <div className="mb-6">
         <InstructionsConfirmationPanel

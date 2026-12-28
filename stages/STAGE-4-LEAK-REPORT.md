@@ -14,7 +14,7 @@ loss. The files stay in the browser.
 - [x] **4.3 Report screen.** Add sample data, floor input, main number, groups,
   order list and order detail.
   *Check:* the sample shows 150.01 combined loss across 3 orders.
-- [ ] **4.4 Link both parts.** From a leak group in the report, let the user
+- [x] **4.4 Link both parts.** From a leak group in the report, let the user
   open the rule form with the source names filled in. Do not guess amounts or
   events.
 - [ ] **4.5 Browser and quality checks.** Add the Stage 4 browser tests in
