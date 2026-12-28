@@ -31,9 +31,8 @@ why the engine sends it to review.
 ```text
 leakAmount = floor - profit
 ```
-Calculate this for BASE_LOSS, SINGLE_LEAK and COMBINED_LEAK only. If the floor
-is more than 0, call it "below your limit". Call it "loss" only when profit is
-less than 0.
+Calculate this for BASE_LOSS, SINGLE_LEAK and COMBINED_LEAK only. In the UI, say
+"loss" only if profit < 0. Otherwise say "below your limit".
 
 ## Smallest cause
 For a COMBINED_LEAK:
@@ -98,6 +97,7 @@ event                 for example DELIVERED_LATE
 maxUses               1 to 10 for one order
 minPrice?             the rule needs at least this price
 blockedBy[]           rule IDs that block this rule if already used
+mustBePaid?           true: pay in full; false: the shared limit can reduce it
 ```
 A percent amount uses the list price and rounds down to a minor unit.
 
@@ -116,11 +116,34 @@ Return:
 - **largest:** the state with the lowest profit, then the fewest steps, then
   the first found
 
-If base < floor before any step, return BASE_LOSS. If a complete search finds
-no leak, return NO_LEAK_WITHIN_LIMIT with maxSteps. Never return "safe". If the
-search stopped early, a found leak is still real, but `largest` is only the
-largest found so far.
+Status:
+- BASE_LOSS: base < floor before any step.
+- LEAK_FOUND: a complete search found a state with profit < floor.
+- NO_LEAK_WITHIN_LIMIT: a complete search found no leak. Return maxSteps too.
+- SEARCH_STOPPED: the search reached the state limit. Return any leak found so
+  far in `shortest` and `largest`, or null.
 
-Suggested shared limit for this product: `max(0, base - floor)`. Run the
-search again with the limit. Also run the merchant's normal examples and show
-which giveaways the limit reduces.
+Never return "safe". If the search stopped early, a found leak is still real,
+but `largest` is only the largest found so far.
+
+## Shared limit
+Crossfire suggests one budget for each order. It does not enforce it in a real
+shop.
+
+Refunds must be paid in full. Discounts and used credits can be limited. The
+user can change this for each rule with `mustBePaid`. If it is absent, it is
+true for a refund and false for other types.
+```text
+reserve = sum of amount * maxUses, for each must-be-paid rule whose event is
+          selected and whose minPrice is met
+budget  = max(0, base - floor - reserve)
+```
+1. Ignore blockedBy in the reserve. This is deliberately cautious.
+2. The budget is one shared total for all giveaways that can be limited on one
+   order. Each one pays `min(amount, budget left)`.
+3. If reserve > base - floor, say that a limit on discounts and credits cannot
+   prevent every leak. Do not show it as a fix.
+4. Run the search again with the budget and show the result.
+5. Run the normal examples. By default, these are each rule used once alone.
+   The user can add up to 5 sequences. Show each giveaway that the budget
+   reduces.

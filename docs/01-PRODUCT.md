@@ -29,9 +29,10 @@ the loss.
 
 ## Success
 - A new user tests sample agents in one click.
-- A new user sees a sample report in one click.
+- A new user sees a sample leak report in two clicks or less.
 - A user with prepared files sees a report in less than 2 minutes.
-- At least 2 of 3 shop owners say they would change a rule.
+- At least 2 of 3 shop owners say they would change a rule. This is a success
+  measure, not a gate.
 
 ## Not in scope
 Accounts, billing, live shop integrations, automatic changes to a shop,

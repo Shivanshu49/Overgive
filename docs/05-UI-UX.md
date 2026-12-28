@@ -2,19 +2,27 @@
 
 ## Start
 One sentence, one main button "Test sample agents", and a second action "Check
-past orders".
+past orders". "Test sample agents" shows the sample loss path in one click and
+makes no AI call. Show "Check past orders" only from Stage 4 (task 4.2).
 
 ## Main path: agent test
 1. **Agent instructions:** paste the text for each agent. Before sending, say
-   that this text goes to the AI provider.
+   that this text goes to the Claude API. Before a replay, say that invented
+   events and fake shop results also go there.
 2. **Confirm rules:** each quote beside its rule, and all unparsed text. The
    user confirms, edits or removes each rule and selects the possible events.
 3. **Loss path:** the steps, with the profit after each step.
 4. **Agent replay:** "leak occurred in X of 10 runs", including 0.
-5. **Shared limit:** the suggested limit and its effect on normal examples.
+5. **Shared limit:** the suggested budget, the new search result and each
+   giveaway that the budget reduces in the normal examples. Say that Crossfire
+   suggests the budget and does not enforce it.
 
-Stage 2 builds the rule form, the loss path and the shared limit. Stage 3 adds
-the agent instructions, the confirmation and the agent replay.
+"Loss path" is the feature name in these documents. In the UI, say "loss" only
+if profit < 0. Otherwise say "below your limit".
+
+Stage 2 builds the Start screen, the sample agents, the rule form, the loss path
+and the shared limit. Stage 3 adds the agent instructions, the confirmation and
+the agent replay.
 
 ## Second path: past orders (Stage 4)
 1. **Upload:** two file areas, templates, sample data, the two double-count

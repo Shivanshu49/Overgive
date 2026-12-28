@@ -12,7 +12,8 @@
 - [ ] Stage 5: benchmark and launch, approved by user
 
 The owner check does not block Stages 1 to 3. If fewer than 2 owners say the
-problem is real, stop and ask the user before Stage 4.
+problem is real, stop and ask the user before Stage 4. "Would change a rule" is
+a success measure, not a gate.
 
 Not in the current plan: `stages/LATER-LIMIT-REPLAY.md`.
 

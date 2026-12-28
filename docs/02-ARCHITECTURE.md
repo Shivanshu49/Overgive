@@ -13,7 +13,9 @@ Stages 1 and 2 have no server route and no AI. Next.js server routes start in
 Stage 3.
 
 - Order files stay in the browser in all stages.
-- Only agent rule text goes to the server and the AI provider.
+- Agent rule text, invented replay events and fake shop results can go to the
+  server and the Claude API.
+- Order files and real customer data never can.
 - There is no database and no login in any stage.
 
 ## Services
@@ -43,12 +45,14 @@ src/
     report.ts       leak report totals and groups
     limits.ts       Later: limit replay, not in the current plan
     search.ts       loss path search
+    shared-limit.ts shared limit for the loss path
   import/           CSV parsing and row validation
   workers/          runs import and engine work off the main thread
   features/         UI, grouped by feature
   app/              routes and layout
   ai/               server code, from Stage 3
 tests/              unit, property and browser tests
+  helpers/          CSV reader for fixtures, used only by tests
 fixtures/           fixed inputs and expected results
 ```
 
@@ -71,6 +75,7 @@ CSV -> validate rows -> typed orders -> engine -> report -> UI
 - UI formats results. UI does not calculate profit.
 - A lint rule must block imports from `engine` to `app`, `features`, `import`,
   `workers` or `ai`.
+- Only tests can import from `tests/helpers/`.
 
 ## Scripts
 `npm run check` runs type check, lint, unit tests and production build.

@@ -21,7 +21,17 @@ as "Replaced by D-XX".
 | D-14 | Use Sentry for errors, without merchant data | Launch needs error monitoring, and merchant data must stay private |
 | D-15 | No database and no login in Stages 1 to 5 | No stage needs stored user data or accounts |
 | D-16 | Build in this order: core engine, loss path, rules and agents, leak report, benchmark and launch | The pre-launch agent test is now the main product |
-| D-17 | Keep order files in the browser in all stages. Send only agent rule text to the server and the AI provider, from Stage 3 | Protects merchant data and lets AI read agent rules |
+| D-17 | Keep order files in the browser in all stages. Send only agent rule text to the server and the AI provider, from Stage 3. Replaced by D-21 | Protects merchant data and lets AI read agent rules |
 | D-18 | Move limit replay to Later | It is not in the current plan |
 | D-19 | Talk to 3 shop owners before Stage 4. If fewer than 2 say the problem is real, stop and ask the user | Tests if the problem is real and does not block Stages 1 to 3 |
 | D-20 | Use the Claude API from Stage 3, and host Next.js and its server routes on Vercel. D-11, D-13, D-14 and D-15 do not change | Server routes now start in Stage 3 |
+| D-21 | Let agent rule text, invented replay events and fake shop results go to the server and the Claude API. Never send order files or real customer data | Live replay needs events and shop results |
+| D-22 | Use a small CSV reader in `tests/helpers/` until task 4.1 builds the real importer. Only tests can use it | Stage 1 tests need the CSV fixtures before the importer exists |
+| D-23 | Use LEAK_FOUND only for a complete search. Return SEARCH_STOPPED at the state limit, with any leak found so far | The fixture expects LEAK_FOUND, and a stopped search must not look complete |
+| D-24 | Keep "loss path" as the feature name in the documents. In the UI, say "loss" only if profit < 0 | An order can be below the limit and still make a profit |
+| D-25 | Reserve money for refunds first, then share one budget between discounts and used credits. Suggest it, do not enforce it | A refund can be a legal duty, and a cautious reserve is simple to check |
+| D-26 | Open the sample agent test in one click, with no AI call. The sample leak report can take two clicks | The agent test is the main product, and the demo must work without the AI service |
+| D-27 | Run browser tests in Stages 2, 3 and 4 | Each set of screens has a test before its gate |
+| D-28 | Use "the problem is real" as the gate before Stage 4. Use "would change a rule" as a success measure only | Owners give their answer before the leak report exists |
+| D-29 | Add an optional `mustBePaid` field to each rule. If it is absent, it is true for a refund and false for other types | The user can change the refund default for each rule, and the fixtures stay valid |
+| D-30 | Show "Check past orders" on the Start screen only from Stage 4 | The leak report does not exist before Stage 4 |

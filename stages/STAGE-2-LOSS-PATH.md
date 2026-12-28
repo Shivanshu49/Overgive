@@ -1,4 +1,4 @@
-# Stage 2: loss path (approximately 10 hours)
+# Stage 2: loss path (approximately 12 hours)
 
 **Start condition:** the user approved Stage 1.
 **Result:** the user enters rules in a form and sees how they can combine into
@@ -14,9 +14,20 @@ a loss before launch.
   Start with a working example.
 - [ ] **2.6 Result.** Show the shortest and largest leak as a sequence of steps
   with the profit after each step.
-- [ ] **2.7 Shared limit.** Suggest the limit, search again and show its effect
-  on the merchant's normal examples.
+- [ ] **2.7 Shared limit.** Build the shared limit rules in
+  `docs/04-ENGINE-RULES.md`. Put the code in `src/engine/shared-limit.ts`.
+  Suggest the budget, search again and show its effect on the normal examples.
+  *Check:* price 1000, cost 750, floor 0, promo 100, late refund 100 and credit
+  100, each used once. Reserve is 100, budget is 150, lowest profit is 0, and
+  there is no leak in any order of steps.
+- [ ] **2.8 Start screen and sample agents.** "Test sample agents" loads promo,
+  delivery and support rules and shows the loss path.
+  *Check:* the loss path opens in one click.
+- [ ] **2.9 Browser tests.** Set up Playwright. Test the sample, rule form,
+  result and shared limit.
+  *Check:* `npm run check` and `npm run test:e2e` pass.
 
 ## Gate
 Show a leak, a no-leak result and a stopped search. The no-leak text must
-include the step limit. Stop.
+include the step limit. Also show the sample agents and the shared limit
+result. Stop.

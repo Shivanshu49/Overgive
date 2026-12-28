@@ -24,15 +24,16 @@ again. If you fix code because of the closed set, it is no longer closed.
 
 ## Launch
 - [ ] **5.7 Launch checklist.** Complete `docs/07-SECURITY-AND-LAUNCH.md`.
-- [ ] **5.8 Demo.** The sample report opens in one click with no login. A
-  recorded agent run works if the AI service is not available.
+- [ ] **5.8 Demo.** The sample agent test opens in one click with no login. The
+  sample leak report can take two clicks. A recorded agent run works if the AI
+  service is not available.
 - [ ] **5.9 README.** Explain the problem, use, method, results, limits and
   similar tools.
 - [ ] **5.10 Release.** Show the user the final build and rollback steps. Deploy
   only after explicit approval. Test the link in a private window and on a
   phone.
-- [ ] **5.11 Video.** Prepare a 2-minute script: problem, sample report, cause,
-  offer test, result and limits. The user records it.
+- [ ] **5.11 Video.** Prepare a 2-minute script: problem, sample agents, loss
+  path, agent replay, shared limit, results and limits. The user records it.
 
 ## Gate
 Give the user the link, benchmark results and known limits. Stop.

@@ -12,14 +12,18 @@
 - Check file size before parsing. Do not trust the file extension.
 
 ## Server routes (from Stage 3)
+- Agent rule text, invented replay events and fake shop results can go to the
+  server and the Claude API. Order files and real customer data never can.
 - Keep the AI key on the server. Commit `.env.example`, never `.env`.
 - Validate the request and response with Zod.
 - Limit input to 10,000 characters. Set a timeout and a maximum output size.
 - Add a limit per IP address and a daily limit for all users. In-memory
   counters are not reliable on serverless hosts, so use a shared store.
 - Set a spending limit with the AI provider.
-- Do not log rule text. Log only request ID, status, duration and token count.
-- Tell the user before upload that rule text goes to the AI provider.
+- Do not log rule text, replay events or fake shop results. Log only
+  request ID, status, duration and token count.
+- Tell the user before sending that rule text, invented replay events and fake
+  shop results go to the Claude API.
 - Treat rule text as data. The extraction call has no tools.
 - Agent replay uses a fake shop in memory. It has no real payment keys.
 - Return a clear error and correct HTTP status. Hide internal details.

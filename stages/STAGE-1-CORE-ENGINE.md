@@ -12,7 +12,8 @@ and find the smallest cause. No product screens, AI, server, database or login.
 - [ ] **1.2 Money.** Build parse and format functions in `engine/money.ts`.
   *Check:* all money tests in `docs/06-TESTING.md` pass.
 - [ ] **1.3 Classification.** Build types, profit, status, leak amount and
-  smallest cause.
+  smallest cause. Add a small CSV reader in `tests/helpers/` for the valid
+  fixtures. Only tests can use it. Task 4.1 builds the real importer.
   *Check:* every order matches `fixtures/stage1/expected.json` for both floors.
 - [ ] **1.4 Report.** Build totals, counts and source groups.
   *Check:* the summary matches both floors in the same file.

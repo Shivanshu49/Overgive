@@ -1,4 +1,4 @@
-# Stage 3: plain-English rules and agent replay (approximately 14 hours)
+# Stage 3: plain-English rules and agent replay (approximately 15 hours)
 
 **Start condition:** the user approved Stage 2 and a spending limit for the
 Claude API.
@@ -33,7 +33,13 @@ the model name in an environment variable.
   of 10 runs", including 0. Show the estimated cost before the run.
 - [ ] **3.10 Recorded replay.** Save tool calls from one fictional run for the
   demo. Label it "Recorded run". Do not present it as live.
+- [ ] **3.11 Sample run.** Add sample instructions, stored confirmed rules and
+  the recorded run to the sample agents.
+  *Check:* the sample works without an AI call.
+- [ ] **3.12 Browser tests.** Test instructions, confirmation and replay with a
+  fake AI response.
+  *Check:* `npm run check` and `npm run test:e2e` pass.
 
 ## Gate
-Show one clear rule, one unclear rule, one live result and the measured cost.
-Stop.
+Show one clear rule, one unclear rule, one live result, the measured cost and
+the sample run without an AI call. Stop.
