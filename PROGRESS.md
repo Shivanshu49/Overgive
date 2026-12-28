@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 5 (`stages/STAGE-5-BENCHMARK-AND-LAUNCH.md`)
-**Next task:** 5.5
+**Next task:** 5.6
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -86,3 +86,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 5.2 | WAITING FOR USER | Built closed-set process log (`benchmark/CLOSED-SET-PROCESS.md`) and schema template (`benchmark/closed-sets.template.json`); 10 closed sets require another person | `npm run check` passed (93 tests) |
 | 2026-12-29 | 5.3 | DONE | Independent brute-force label check (`tests/benchmark/labels.test.ts`); 20/20 open hand-made labels verified (auto-checks closed sets when added) | `npm run check` passed (113 tests) |
 | 2026-12-29 | 5.4 | DONE | Serious single-prompt AI baseline (`src/ai/benchmark-baseline.ts`) and published spec (`benchmark/BASELINE-PROMPT.md`) | `npm run check` passed (115 tests) |
+| 2026-12-29 | 5.5 | WAITING FOR USER | Built 3-run benchmark harness (`src/ai/benchmark-runner.ts`, `scripts/run-benchmark.mts`); deterministic engine search measured 20/20 on open sets; live AI baseline, AI extraction & closed sets WAITING FOR USER | `npm run check` passed (117 tests) |
