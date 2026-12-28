@@ -1,0 +1,92 @@
+{
+  "problems": [
+    {
+      "file": "orders",
+      "rowNumber": 3,
+      "column": "order_id",
+      "code": "DUPLICATE_ID"
+    },
+    {
+      "file": "orders",
+      "rowNumber": 4,
+      "column": "price",
+      "code": "INVALID_AMOUNT"
+    },
+    {
+      "file": "orders",
+      "rowNumber": 5,
+      "column": "cost",
+      "code": "MISSING_VALUE"
+    },
+    {
+      "file": "orders",
+      "rowNumber": 6,
+      "column": "ordered_at",
+      "code": "INVALID_DATE"
+    },
+    {
+      "file": "orders",
+      "rowNumber": 7,
+      "column": "currency",
+      "code": "MIXED_CURRENCY"
+    },
+    {
+      "file": "orders",
+      "rowNumber": 8,
+      "column": "currency",
+      "code": "UNSUPPORTED_CURRENCY"
+    },
+    {
+      "file": "orders",
+      "rowNumber": 9,
+      "column": "item_returned",
+      "code": "INVALID_BOOLEAN"
+    },
+    {
+      "file": "giveaways",
+      "rowNumber": 3,
+      "column": "giveaway_id",
+      "code": "DUPLICATE_ID"
+    },
+    {
+      "file": "giveaways",
+      "rowNumber": 4,
+      "column": "order_id",
+      "code": "UNKNOWN_ORDER"
+    },
+    {
+      "file": "giveaways",
+      "rowNumber": 5,
+      "column": "order_id",
+      "code": "UNKNOWN_ORDER"
+    },
+    {
+      "file": "giveaways",
+      "rowNumber": 6,
+      "column": "type",
+      "code": "INVALID_TYPE"
+    },
+    {
+      "file": "giveaways",
+      "rowNumber": 7,
+      "column": "amount",
+      "code": "INVALID_AMOUNT"
+    },
+    {
+      "file": "giveaways",
+      "rowNumber": 8,
+      "column": "amount",
+      "code": "INVALID_AMOUNT"
+    }
+  ],
+  "validOrderIds": [
+    "B-01",
+    "B-08"
+  ],
+  "validGiveawayIds": [
+    "H-01"
+  ],
+  "incompleteOrderIds": [
+    "B-08"
+  ]
+}

@@ -1,0 +1,8 @@
+giveaway_id,order_id,type,source,amount,occurred_at
+H-01,B-01,discount,PROMO,100.00,2026-10-01
+H-01,B-01,discount,PROMO,100.00,2026-10-01
+H-02,B-99,discount,PROMO,100.00,2026-10-01
+H-03,B-02,discount,PROMO,1.00,2026-10-02
+H-04,B-08,gift,PROMO,100.00,2026-10-08
+H-05,B-08,discount,PROMO,10.001,2026-10-08
+H-06,B-08,discount,PROMO,"1,000.00",2026-10-08

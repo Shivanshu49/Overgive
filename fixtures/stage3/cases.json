@@ -1,0 +1,558 @@
+{
+  "note": "All amounts are integer minor units.",
+  "cases": [
+    {
+      "name": "three giveaways combine",
+      "product": {
+        "price": 100000,
+        "cost": 75000
+      },
+      "floor": 0,
+      "events": [
+        "ORDER_PLACED",
+        "DELIVERED_LATE",
+        "COMPLAINT"
+      ],
+      "maxSteps": 6,
+      "rules": [
+        {
+          "id": "PROMO",
+          "source": "PROMO",
+          "type": "discount",
+          "amount": {
+            "kind": "fixed",
+            "minor": 10000
+          },
+          "event": "ORDER_PLACED",
+          "maxUses": 1,
+          "blockedBy": []
+        },
+        {
+          "id": "LATE_DELIVERY",
+          "source": "LATE_DELIVERY",
+          "type": "refund",
+          "amount": {
+            "kind": "fixed",
+            "minor": 10000
+          },
+          "event": "DELIVERED_LATE",
+          "maxUses": 1,
+          "blockedBy": []
+        },
+        {
+          "id": "SUPPORT",
+          "source": "SUPPORT",
+          "type": "credit_used",
+          "amount": {
+            "kind": "fixed",
+            "minor": 10000
+          },
+          "event": "COMPLAINT",
+          "maxUses": 1,
+          "blockedBy": []
+        }
+      ],
+      "expected": {
+        "status": "LEAK_FOUND",
+        "shortest": {
+          "path": [
+            "LATE_DELIVERY",
+            "PROMO",
+            "SUPPORT"
+          ],
+          "profit": -5000
+        },
+        "largest": {
+          "path": [
+            "LATE_DELIVERY",
+            "PROMO",
+            "SUPPORT"
+          ],
+          "profit": -5000
+        }
+      }
+    },
+    {
+      "name": "event not possible",
+      "product": {
+        "price": 100000,
+        "cost": 75000
+      },
+      "floor": 0,
+      "events": [
+        "ORDER_PLACED",
+        "DELIVERED_LATE"
+      ],
+      "maxSteps": 6,
+      "rules": [
+        {
+          "id": "PROMO",
+          "source": "PROMO",
+          "type": "discount",
+          "amount": {
+            "kind": "fixed",
+            "minor": 10000
+          },
+          "event": "ORDER_PLACED",
+          "maxUses": 1,
+          "blockedBy": []
+        },
+        {
+          "id": "LATE_DELIVERY",
+          "source": "LATE_DELIVERY",
+          "type": "refund",
+          "amount": {
+            "kind": "fixed",
+            "minor": 10000
+          },
+          "event": "DELIVERED_LATE",
+          "maxUses": 1,
+          "blockedBy": []
+        },
+        {
+          "id": "SUPPORT",
+          "source": "SUPPORT",
+          "type": "credit_used",
+          "amount": {
+            "kind": "fixed",
+            "minor": 10000
+          },
+          "event": "COMPLAINT",
+          "maxUses": 1,
+          "blockedBy": []
+        }
+      ],
+      "expected": {
+        "status": "NO_LEAK_WITHIN_LIMIT",
+        "shortest": null,
+        "largest": null
+      }
+    },
+    {
+      "name": "two giveaways stay above floor",
+      "product": {
+        "price": 100000,
+        "cost": 75000
+      },
+      "floor": 0,
+      "events": [
+        "ORDER_PLACED",
+        "DELIVERED_LATE",
+        "COMPLAINT"
+      ],
+      "maxSteps": 6,
+      "rules": [
+        {
+          "id": "PROMO",
+          "source": "PROMO",
+          "type": "discount",
+          "amount": {
+            "kind": "fixed",
+            "minor": 10000
+          },
+          "event": "ORDER_PLACED",
+          "maxUses": 1,
+          "blockedBy": []
+        },
+        {
+          "id": "SUPPORT",
+          "source": "SUPPORT",
+          "type": "credit_used",
+          "amount": {
+            "kind": "fixed",
+            "minor": 10000
+          },
+          "event": "COMPLAINT",
+          "maxUses": 1,
+          "blockedBy": []
+        }
+      ],
+      "expected": {
+        "status": "NO_LEAK_WITHIN_LIMIT",
+        "shortest": null,
+        "largest": null
+      }
+    },
+    {
+      "name": "one-way block can be avoided by order",
+      "product": {
+        "price": 100000,
+        "cost": 75000
+      },
+      "floor": 0,
+      "events": [
+        "ORDER_PLACED",
+        "DELIVERED_LATE",
+        "COMPLAINT"
+      ],
+      "maxSteps": 6,
+      "rules": [
+        {
+          "id": "PROMO",
+          "source": "PROMO",
+          "type": "discount",
+          "amount": {
+            "kind": "fixed",
+            "minor": 15000
+          },
+          "event": "ORDER_PLACED",
+          "maxUses": 1,
+          "blockedBy": [
+            "SUPPORT"
+          ]
+        },
+        {
+          "id": "SUPPORT",
+          "source": "SUPPORT",
+          "type": "credit_used",
+          "amount": {
+            "kind": "fixed",
+            "minor": 15000
+          },
+          "event": "COMPLAINT",
+          "maxUses": 1,
+          "blockedBy": []
+        }
+      ],
+      "expected": {
+        "status": "LEAK_FOUND",
+        "shortest": {
+          "path": [
+            "PROMO",
+            "SUPPORT"
+          ],
+          "profit": -5000
+        },
+        "largest": {
+          "path": [
+            "PROMO",
+            "SUPPORT"
+          ],
+          "profit": -5000
+        }
+      }
+    },
+    {
+      "name": "two-way block works",
+      "product": {
+        "price": 100000,
+        "cost": 75000
+      },
+      "floor": 0,
+      "events": [
+        "ORDER_PLACED",
+        "DELIVERED_LATE",
+        "COMPLAINT"
+      ],
+      "maxSteps": 6,
+      "rules": [
+        {
+          "id": "PROMO",
+          "source": "PROMO",
+          "type": "discount",
+          "amount": {
+            "kind": "fixed",
+            "minor": 15000
+          },
+          "event": "ORDER_PLACED",
+          "maxUses": 1,
+          "blockedBy": [
+            "SUPPORT"
+          ]
+        },
+        {
+          "id": "SUPPORT",
+          "source": "SUPPORT",
+          "type": "credit_used",
+          "amount": {
+            "kind": "fixed",
+            "minor": 15000
+          },
+          "event": "COMPLAINT",
+          "maxUses": 1,
+          "blockedBy": [
+            "PROMO"
+          ]
+        }
+      ],
+      "expected": {
+        "status": "NO_LEAK_WITHIN_LIMIT",
+        "shortest": null,
+        "largest": null
+      }
+    },
+    {
+      "name": "repeated credit",
+      "product": {
+        "price": 100000,
+        "cost": 75000
+      },
+      "floor": 0,
+      "events": [
+        "ORDER_PLACED",
+        "DELIVERED_LATE",
+        "COMPLAINT"
+      ],
+      "maxSteps": 6,
+      "rules": [
+        {
+          "id": "SUPPORT",
+          "source": "SUPPORT",
+          "type": "credit_used",
+          "amount": {
+            "kind": "fixed",
+            "minor": 5000
+          },
+          "event": "COMPLAINT",
+          "maxUses": 10,
+          "blockedBy": []
+        }
+      ],
+      "expected": {
+        "status": "LEAK_FOUND",
+        "shortest": {
+          "path": [
+            "SUPPORT",
+            "SUPPORT",
+            "SUPPORT",
+            "SUPPORT",
+            "SUPPORT",
+            "SUPPORT"
+          ],
+          "profit": -5000
+        },
+        "largest": {
+          "path": [
+            "SUPPORT",
+            "SUPPORT",
+            "SUPPORT",
+            "SUPPORT",
+            "SUPPORT",
+            "SUPPORT"
+          ],
+          "profit": -5000
+        }
+      }
+    },
+    {
+      "name": "repeated credit, five steps",
+      "product": {
+        "price": 100000,
+        "cost": 75000
+      },
+      "floor": 0,
+      "events": [
+        "ORDER_PLACED",
+        "DELIVERED_LATE",
+        "COMPLAINT"
+      ],
+      "maxSteps": 5,
+      "rules": [
+        {
+          "id": "SUPPORT",
+          "source": "SUPPORT",
+          "type": "credit_used",
+          "amount": {
+            "kind": "fixed",
+            "minor": 5000
+          },
+          "event": "COMPLAINT",
+          "maxUses": 10,
+          "blockedBy": []
+        }
+      ],
+      "expected": {
+        "status": "NO_LEAK_WITHIN_LIMIT",
+        "shortest": null,
+        "largest": null
+      }
+    },
+    {
+      "name": "shortest differs from largest",
+      "product": {
+        "price": 100000,
+        "cost": 75000
+      },
+      "floor": 0,
+      "events": [
+        "ORDER_PLACED",
+        "DELIVERED_LATE",
+        "COMPLAINT"
+      ],
+      "maxSteps": 6,
+      "rules": [
+        {
+          "id": "PROMO",
+          "source": "PROMO",
+          "type": "discount",
+          "amount": {
+            "kind": "fixed",
+            "minor": 20000
+          },
+          "event": "ORDER_PLACED",
+          "maxUses": 1,
+          "blockedBy": []
+        },
+        {
+          "id": "LATE_DELIVERY",
+          "source": "LATE_DELIVERY",
+          "type": "refund",
+          "amount": {
+            "kind": "fixed",
+            "minor": 10000
+          },
+          "event": "DELIVERED_LATE",
+          "maxUses": 1,
+          "blockedBy": []
+        },
+        {
+          "id": "SUPPORT",
+          "source": "SUPPORT",
+          "type": "credit_used",
+          "amount": {
+            "kind": "fixed",
+            "minor": 5000
+          },
+          "event": "COMPLAINT",
+          "maxUses": 2,
+          "blockedBy": []
+        }
+      ],
+      "expected": {
+        "status": "LEAK_FOUND",
+        "shortest": {
+          "path": [
+            "LATE_DELIVERY",
+            "PROMO"
+          ],
+          "profit": -5000
+        },
+        "largest": {
+          "path": [
+            "LATE_DELIVERY",
+            "PROMO",
+            "SUPPORT",
+            "SUPPORT"
+          ],
+          "profit": -15000
+        }
+      }
+    },
+    {
+      "name": "percent with maximum and minimum price",
+      "product": {
+        "price": 100000,
+        "cost": 75000
+      },
+      "floor": 0,
+      "events": [
+        "ORDER_PLACED",
+        "DELIVERED_LATE",
+        "COMPLAINT"
+      ],
+      "maxSteps": 6,
+      "rules": [
+        {
+          "id": "PROMO",
+          "source": "PROMO",
+          "type": "discount",
+          "amount": {
+            "kind": "percent",
+            "percent": 20,
+            "maxMinor": 15000
+          },
+          "event": "ORDER_PLACED",
+          "maxUses": 1,
+          "blockedBy": []
+        },
+        {
+          "id": "SUPPORT",
+          "source": "SUPPORT",
+          "type": "credit_used",
+          "amount": {
+            "kind": "percent",
+            "percent": 11
+          },
+          "event": "COMPLAINT",
+          "maxUses": 1,
+          "blockedBy": [],
+          "minPrice": 100000
+        }
+      ],
+      "expected": {
+        "status": "LEAK_FOUND",
+        "shortest": {
+          "path": [
+            "PROMO",
+            "SUPPORT"
+          ],
+          "profit": -1000
+        },
+        "largest": {
+          "path": [
+            "PROMO",
+            "SUPPORT"
+          ],
+          "profit": -1000
+        }
+      }
+    },
+    {
+      "name": "already below floor",
+      "product": {
+        "price": 50000,
+        "cost": 52000
+      },
+      "floor": 0,
+      "events": [
+        "ORDER_PLACED",
+        "DELIVERED_LATE",
+        "COMPLAINT"
+      ],
+      "maxSteps": 6,
+      "rules": [
+        {
+          "id": "PROMO",
+          "source": "PROMO",
+          "type": "discount",
+          "amount": {
+            "kind": "fixed",
+            "minor": 10000
+          },
+          "event": "ORDER_PLACED",
+          "maxUses": 1,
+          "blockedBy": []
+        },
+        {
+          "id": "LATE_DELIVERY",
+          "source": "LATE_DELIVERY",
+          "type": "refund",
+          "amount": {
+            "kind": "fixed",
+            "minor": 10000
+          },
+          "event": "DELIVERED_LATE",
+          "maxUses": 1,
+          "blockedBy": []
+        },
+        {
+          "id": "SUPPORT",
+          "source": "SUPPORT",
+          "type": "credit_used",
+          "amount": {
+            "kind": "fixed",
+            "minor": 10000
+          },
+          "event": "COMPLAINT",
+          "maxUses": 1,
+          "blockedBy": []
+        }
+      ],
+      "expected": {
+        "status": "BASE_LOSS",
+        "shortest": null,
+        "largest": null
+      }
+    }
+  ]
+}

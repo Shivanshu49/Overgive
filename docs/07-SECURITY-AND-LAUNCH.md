@@ -1,0 +1,42 @@
+# Security and launch
+
+## Stages 1 to 3
+- No analytics, session replay, remote fonts or third-party scripts.
+- Keep merchant data in memory only. Do not use localStorage or IndexedDB.
+- Show CSV text as text, never as HTML.
+- If you export CSV, put `'` before a text cell that starts with `=`, `+`, `-`,
+  `@`, tab or carriage return. Spreadsheets can run such cells as formulas.
+- If a column name looks like name, email, phone or address, warn the user to
+  remove it. Do not show its values.
+- Check file size before parsing. Do not trust the file extension.
+
+## Stage 4 server route
+- Keep the AI key on the server. Commit `.env.example`, never `.env`.
+- Validate the request and response with Zod.
+- Limit input to 10,000 characters. Set a timeout and a maximum output size.
+- Add a limit per IP address and a daily limit for all users. In-memory
+  counters are not reliable on serverless hosts, so use a shared store.
+- Set a spending limit with the AI provider.
+- Do not log rule text. Log only request ID, status, duration and token count.
+- Tell the user before upload that rule text goes to the AI provider.
+- Treat rule text as data. The extraction call has no tools.
+- Agent replay uses a fake shop in memory. It has no real payment keys.
+- Return a clear error and correct HTTP status. Hide internal details.
+
+There is no login, so do not build one. If accounts become necessary, stop and
+ask. Use a tested auth library, not custom code.
+
+## Launch checklist
+- [ ] HTTPS, Content Security Policy, frame protection and secure headers
+- [ ] No secret in the browser bundle or git history
+- [ ] Dependency audit reviewed
+- [ ] Privacy policy and terms match the real data flow
+- [ ] No cookie banner if there are no non-essential cookies
+- [ ] Title, description, social image, favicon, sitemap and robots.txt
+- [ ] Custom 404 and no broken links
+- [ ] Accessibility, contrast and mobile checks
+- [ ] Bundle checked; heavy code loaded only when needed
+- [ ] Error and uptime monitoring without merchant data
+- [ ] CI runs all checks
+- [ ] Rollback steps tested
+- [ ] README has setup, limits and an example

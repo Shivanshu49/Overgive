@@ -1,0 +1,300 @@
+{
+  "note": "All amounts are integer minor units.",
+  "currency": "INR",
+  "cases": [
+    {
+      "floor": 0,
+      "summary": {
+        "COMBINED_LEAK": {
+          "count": 3,
+          "leakTotal": 15001
+        },
+        "SINGLE_LEAK": {
+          "count": 1,
+          "leakTotal": 5000
+        },
+        "BASE_LOSS": {
+          "count": 1,
+          "leakTotal": 2000
+        },
+        "OK": {
+          "count": 3
+        },
+        "NEEDS_REVIEW": {
+          "count": 2,
+          "reasons": {
+            "ITEM_RETURNED": 1,
+            "GIVEAWAYS_EXCEED_PRICE": 1
+          }
+        }
+      },
+      "groups": [
+        {
+          "sources": [
+            "PROMO",
+            "SUPPORT"
+          ],
+          "count": 2,
+          "leakTotal": 10001
+        },
+        {
+          "sources": [
+            "LATE_DELIVERY",
+            "PROMO",
+            "SUPPORT"
+          ],
+          "count": 1,
+          "leakTotal": 5000
+        }
+      ],
+      "orders": [
+        {
+          "orderId": "O-01",
+          "base": 25000,
+          "profit": -5000,
+          "status": "COMBINED_LEAK",
+          "reviewReason": null,
+          "leakAmount": 5000,
+          "smallestCause": [
+            "G-01",
+            "G-02",
+            "G-03"
+          ]
+        },
+        {
+          "orderId": "O-02",
+          "base": 25000,
+          "profit": 15000,
+          "status": "OK",
+          "reviewReason": null,
+          "leakAmount": null,
+          "smallestCause": null
+        },
+        {
+          "orderId": "O-03",
+          "base": 25000,
+          "profit": -5000,
+          "status": "SINGLE_LEAK",
+          "reviewReason": null,
+          "leakAmount": 5000,
+          "smallestCause": null
+        },
+        {
+          "orderId": "O-04",
+          "base": -2000,
+          "profit": -2000,
+          "status": "BASE_LOSS",
+          "reviewReason": null,
+          "leakAmount": 2000,
+          "smallestCause": null
+        },
+        {
+          "orderId": "O-05",
+          "base": 25000,
+          "profit": 0,
+          "status": "OK",
+          "reviewReason": null,
+          "leakAmount": null,
+          "smallestCause": null
+        },
+        {
+          "orderId": "O-06",
+          "base": 50000,
+          "profit": -10000,
+          "status": "COMBINED_LEAK",
+          "reviewReason": null,
+          "leakAmount": 10000,
+          "smallestCause": [
+            "G-08",
+            "G-09"
+          ]
+        },
+        {
+          "orderId": "O-07",
+          "base": 25000,
+          "profit": -75000,
+          "status": "NEEDS_REVIEW",
+          "reviewReason": "ITEM_RETURNED",
+          "leakAmount": null,
+          "smallestCause": null
+        },
+        {
+          "orderId": "O-08",
+          "base": 5000,
+          "profit": -1,
+          "status": "COMBINED_LEAK",
+          "reviewReason": null,
+          "leakAmount": 1,
+          "smallestCause": [
+            "G-12",
+            "G-13"
+          ]
+        },
+        {
+          "orderId": "O-09",
+          "base": 25000,
+          "profit": -95000,
+          "status": "NEEDS_REVIEW",
+          "reviewReason": "GIVEAWAYS_EXCEED_PRICE",
+          "leakAmount": null,
+          "smallestCause": null
+        },
+        {
+          "orderId": "O-10",
+          "base": 25000,
+          "profit": 25000,
+          "status": "OK",
+          "reviewReason": null,
+          "leakAmount": null,
+          "smallestCause": null
+        }
+      ]
+    },
+    {
+      "floor": 10000,
+      "summary": {
+        "COMBINED_LEAK": {
+          "count": 3,
+          "leakTotal": 45000
+        },
+        "SINGLE_LEAK": {
+          "count": 1,
+          "leakTotal": 15000
+        },
+        "BASE_LOSS": {
+          "count": 2,
+          "leakTotal": 22001
+        },
+        "OK": {
+          "count": 2
+        },
+        "NEEDS_REVIEW": {
+          "count": 2,
+          "reasons": {
+            "ITEM_RETURNED": 1,
+            "GIVEAWAYS_EXCEED_PRICE": 1
+          }
+        }
+      },
+      "groups": [
+        {
+          "sources": [
+            "PROMO",
+            "SUPPORT"
+          ],
+          "count": 2,
+          "leakTotal": 30000
+        },
+        {
+          "sources": [
+            "LATE_DELIVERY",
+            "PROMO"
+          ],
+          "count": 1,
+          "leakTotal": 15000
+        }
+      ],
+      "orders": [
+        {
+          "orderId": "O-01",
+          "base": 25000,
+          "profit": -5000,
+          "status": "COMBINED_LEAK",
+          "reviewReason": null,
+          "leakAmount": 15000,
+          "smallestCause": [
+            "G-01",
+            "G-02"
+          ]
+        },
+        {
+          "orderId": "O-02",
+          "base": 25000,
+          "profit": 15000,
+          "status": "OK",
+          "reviewReason": null,
+          "leakAmount": null,
+          "smallestCause": null
+        },
+        {
+          "orderId": "O-03",
+          "base": 25000,
+          "profit": -5000,
+          "status": "SINGLE_LEAK",
+          "reviewReason": null,
+          "leakAmount": 15000,
+          "smallestCause": null
+        },
+        {
+          "orderId": "O-04",
+          "base": -2000,
+          "profit": -2000,
+          "status": "BASE_LOSS",
+          "reviewReason": null,
+          "leakAmount": 12000,
+          "smallestCause": null
+        },
+        {
+          "orderId": "O-05",
+          "base": 25000,
+          "profit": 0,
+          "status": "COMBINED_LEAK",
+          "reviewReason": null,
+          "leakAmount": 10000,
+          "smallestCause": [
+            "G-06",
+            "G-07"
+          ]
+        },
+        {
+          "orderId": "O-06",
+          "base": 50000,
+          "profit": -10000,
+          "status": "COMBINED_LEAK",
+          "reviewReason": null,
+          "leakAmount": 20000,
+          "smallestCause": [
+            "G-08",
+            "G-09"
+          ]
+        },
+        {
+          "orderId": "O-07",
+          "base": 25000,
+          "profit": -75000,
+          "status": "NEEDS_REVIEW",
+          "reviewReason": "ITEM_RETURNED",
+          "leakAmount": null,
+          "smallestCause": null
+        },
+        {
+          "orderId": "O-08",
+          "base": 5000,
+          "profit": -1,
+          "status": "BASE_LOSS",
+          "reviewReason": null,
+          "leakAmount": 10001,
+          "smallestCause": null
+        },
+        {
+          "orderId": "O-09",
+          "base": 25000,
+          "profit": -95000,
+          "status": "NEEDS_REVIEW",
+          "reviewReason": "GIVEAWAYS_EXCEED_PRICE",
+          "leakAmount": null,
+          "smallestCause": null
+        },
+        {
+          "orderId": "O-10",
+          "base": 25000,
+          "profit": 25000,
+          "status": "OK",
+          "reviewReason": null,
+          "leakAmount": null,
+          "smallestCause": null
+        }
+      ]
+    }
+  ]
+}
