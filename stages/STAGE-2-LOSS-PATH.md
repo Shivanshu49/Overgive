@@ -5,7 +5,7 @@
 a loss before launch.
 
 - [x] **2.1 Rule types.** Add Zod schemas for rules and test products.
-- [ ] **2.2 Search.** Build the search in `docs/04-ENGINE-RULES.md`.
+- [x] **2.2 Search.** Build the search in `docs/04-ENGINE-RULES.md`.
   *Check:* all cases in `fixtures/stage3/cases.json` pass.
 - [ ] **2.3 Independent check.** Add the brute-force property test.
   *Check:* both methods agree in at least 500 generated cases.
