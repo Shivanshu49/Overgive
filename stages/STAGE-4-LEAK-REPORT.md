@@ -11,7 +11,7 @@ loss. The files stay in the browser.
 - [x] **4.2 Worker and upload.** Add the "Check past orders" action on the
   Start screen, file areas, limits, templates, progress and the check screen.
   *Check:* the page responds while a 50,000-row file loads.
-- [ ] **4.3 Report screen.** Add sample data, floor input, main number, groups,
+- [x] **4.3 Report screen.** Add sample data, floor input, main number, groups,
   order list and order detail.
   *Check:* the sample shows 150.01 combined loss across 3 orders.
 - [ ] **4.4 Link both parts.** From a leak group in the report, let the user

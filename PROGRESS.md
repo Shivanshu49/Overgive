@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 4 (`stages/STAGE-4-LEAK-REPORT.md`)
-**Next task:** 4.3
+**Next task:** 4.4
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -74,3 +74,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 3.12 | DONE | Stage 3 Playwright tests (instructions, quote confirmation gate, two readings, 10/10 & 0/10 replay, offline sample) + Stage 3 gate review | `npm run check` (82 tests) and `npm run test:e2e` (5 tests) passed |
 | 2026-12-29 | 4.1 | DONE | CSV importer & validator (`src/import/csv-import.ts`) matching `fixtures/stage1/` and `fixtures/stage1-bad/expected.json`, BOM/PII/size/formula checks | `npm run check` passed (86 tests) |
 | 2026-12-29 | 4.2 | DONE | Import Web Worker, `/leak-report` upload/check UI, templates, 5MB/50k limits, double-count rules, Start screen "Check past orders" link | `npm run check` passed (87 tests, 50k-row worker test 247ms) |
+| 2026-12-29 | 4.3 | DONE | `LeakReportView` with main number ("₹150.01 lost across 3 orders..."), floor input, separate status totals, source groups, paginated order list & expandable detail | `npm run check` passed (90 tests) |

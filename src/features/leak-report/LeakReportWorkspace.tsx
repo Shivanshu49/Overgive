@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { LeakReport } from "@/engine/types";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { buildReport } from "@/engine/report";
 import {
   type ImportProgress,
   type ImportSummary,
@@ -12,6 +12,7 @@ import {
   type ImportWorkerHandle,
   runImportInWorker,
 } from "@/workers/import-client";
+import { LeakReportView } from "./LeakReportView";
 import { SAMPLE_GIVEAWAYS_CSV, SAMPLE_ORDERS_CSV } from "./sample-csv";
 import {
   GIVEAWAYS_TEMPLATE_CSV,
@@ -31,9 +32,16 @@ export function LeakReportWorkspace() {
   const [isLoading, setIsLoading] = useState(false);
   const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
-  const [report, setReport] = useState<LeakReport | null>(null);
+  const [floor, setFloor] = useState<number>(0);
   const [confirmedPartial, setConfirmedPartial] = useState(false);
   const [problemPage, setProblemPage] = useState(1);
+
+  const report = useMemo(() => {
+    if (!summary || summary.stopped || summary.orders.length === 0) {
+      return null;
+    }
+    return buildReport(summary.orders, summary.giveaways, floor);
+  }, [summary, floor]);
 
   const workerRef = useRef<ImportWorkerHandle | null>(null);
 
@@ -67,7 +75,7 @@ export function LeakReportWorkspace() {
         setProgress(null);
         if (outcome.kind === "done") {
           setSummary(outcome.summary);
-          setReport(outcome.report);
+          setFloor(floorMinor);
           if (outcome.summary.problems.length === 0) {
             setConfirmedPartial(true);
           }
@@ -489,13 +497,8 @@ export function LeakReportWorkspace() {
       )}
 
       {report && confirmedPartial && (
-        <div
-          className="cf-panel mt-6 p-5"
-          data-testid="leak-report-ready-placeholder"
-        >
-          <p className="text-sm font-medium">
-            Report ready for {report.orders.length} valid orders.
-          </p>
+        <div className="mt-6">
+          <LeakReportView report={report} onFloorChange={setFloor} />
         </div>
       )}
     </div>
