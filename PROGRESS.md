@@ -1,15 +1,15 @@
 # Progress
 
 **Branch:** `build/full`
-**Current stage:** 4 (`stages/STAGE-4-LEAK-REPORT.md`)
-**Next task:** 4.5
+**Current stage:** 5 (`stages/STAGE-5-BENCHMARK-AND-LAUNCH.md`)
+**Next task:** 5.1
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
 - [x] Stage 2: loss path, verified by stage review
 - [x] Stage 3: plain-English rules and agent replay, verified by stage review
 - [ ] Owner check: not done (user talked to 3 shop owners, at least 2 say the problem is real)
-- [ ] Stage 4: leak report, verified by stage review
+- [x] Stage 4: leak report, verified by stage review
 - [ ] Stage 5: benchmark and launch, verified by stage review
 
 Under decision D-31, the agent runs Stages 1 to 5 in order on `build/full` with
@@ -42,6 +42,11 @@ Do not write owner names or customer data here.
 - **Verification:** `npm run check` passed (22 test files / 82 tests) and `npm run test:e2e` passed (5 Playwright browser tests, 0 retries). Verified clear and unclear rules, verbatim quote rejection, confirmation gate blocking search, multi-reading comparison, fake-provider replay ("leak occurred in 10 of 10 runs" and "0 of 10 runs"), cost estimate, privacy disclosure, and sample run working with zero AI calls and labeled "Recorded run — Example run (not live)".
 - **Waiting for user:** Claude API key + Anthropic spending limit (`ANTHROPIC_SPENDING_LIMIT_CONFIRMED=true`), Upstash Redis credentials for production rate limiting, live run on the 20-case extraction test set (`benchmark/extraction-test-set.json`), and replacing the fictional recorded example run with a real recorded run.
 - **Known limits:** No live Claude measurements recorded yet. Owner check remains "not done" (does not block Stage 4 under D-31).
+
+### Stage 4: leak report (2026-12-29)
+- **Status:** Complete (Tasks 4.1 to 4.5 DONE). Owner check remains marked "not done" (WAITING FOR USER).
+- **Verification:** `npm run check` passed (26 test files / 92 tests including `fixtures/stage1/` and `fixtures/stage1-bad/expected.json` contract tests and 50,000-row worker test) and `npm run test:e2e` passed (9 Playwright browser tests across Stages 2–4, 0 retries). Verified sample leak report ("₹150.01 lost across 3 orders because giveaways combined."), floor=100 recalculation ("₹450.00 below your limit across 3 orders"), 13 bad-file row problems, source-only prefill via client-only hash fragment (D-34), keyboard-only main path, 360/768/1440 px viewports with zero horizontal overflow, reduced motion, and zero network requests containing order file data.
+- **Known limits:** Uses Crossfire CSV format with downloadable templates only (no shop-specific export importers yet per D-04). Limit replay remains in Later (`stages/LATER-LIMIT-REPLAY.md`). Owner interviews not done yet.
 
 ## Log
 | Date | Task | Status | Result | Check output |
@@ -76,3 +81,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 4.2 | DONE | Import Web Worker, `/leak-report` upload/check UI, templates, 5MB/50k limits, double-count rules, Start screen "Check past orders" link | `npm run check` passed (87 tests, 50k-row worker test 247ms) |
 | 2026-12-29 | 4.3 | DONE | `LeakReportView` with main number ("₹150.01 lost across 3 orders..."), floor input, separate status totals, source groups, paginated order list & expandable detail | `npm run check` passed (90 tests) |
 | 2026-12-29 | 4.4 | DONE | Leak-group to rule-form link via client-only URL hash (`#sources=...`, D-34) with blank amount/event drafts | `npm run check` passed (92 tests) |
+| 2026-12-29 | 4.5 | DONE | Stage 4 Playwright suite (sample/upload/bad files/order detail/keyboard/3 viewports/reduced motion/zero network leak) + Stage 4 gate review | `npm run check` (92 tests) and `npm run test:e2e` (9 tests) passed |
