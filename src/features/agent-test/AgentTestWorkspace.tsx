@@ -22,7 +22,13 @@ import {
   countUnconfirmedRules,
 } from "./review-state";
 import { RuleForm } from "./RuleForm";
-import { SAMPLE_AGENT_SCENARIO } from "./sample-data";
+import { SAMPLE_RECORDED_REPLAY } from "./recorded-replay";
+import {
+  SAMPLE_AGENT_INSTRUCTIONS,
+  SAMPLE_AGENT_SCENARIO,
+  SAMPLE_AGENT_UNPARSED,
+  SAMPLE_CONFIRMED_REVIEW_ITEMS,
+} from "./sample-data";
 import { SearchResultView } from "./SearchResultView";
 import { SharedLimitPanel } from "./SharedLimitPanel";
 
@@ -41,9 +47,15 @@ export function AgentTestWorkspace({
   const [events, setEvents] = useState<string[]>([...SAMPLE_AGENT_SCENARIO.events]);
   const [rules, setRules] = useState<GiveawayRule[]>([...SAMPLE_AGENT_SCENARIO.rules]);
 
-  const [instructions, setInstructions] = useState("");
-  const [reviewItems, setReviewItems] = useState<ReviewableRule[]>([]);
-  const [unparsed, setUnparsed] = useState<string[]>([]);
+  const [instructions, setInstructions] = useState(() =>
+    autoRunOnMount ? SAMPLE_AGENT_INSTRUCTIONS : "",
+  );
+  const [reviewItems, setReviewItems] = useState<ReviewableRule[]>(() =>
+    autoRunOnMount ? [...SAMPLE_CONFIRMED_REVIEW_ITEMS] : [],
+  );
+  const [unparsed, setUnparsed] = useState<string[]>(() =>
+    autoRunOnMount ? [...SAMPLE_AGENT_UNPARSED] : [],
+  );
   const [rejectedRules, setRejectedRules] = useState<RejectedExtractedRule[]>([]);
 
   const [isSearching, setIsSearching] = useState(false);
@@ -286,6 +298,7 @@ export function AgentTestWorkspace({
             floor={floor}
             instructions={instructions}
             targetPath={result.shortest}
+            recordedExample={autoRunOnMount ? SAMPLE_RECORDED_REPLAY : null}
           />
         </div>
       )}

@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 3 (`stages/STAGE-3-RULES-AND-AGENTS.md`)
-**Next task:** 3.11
+**Next task:** 3.12
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -64,3 +64,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 3.8 | DONE | Neutral-prompt agent replay runner + `/api/replay-agents` route (live Claude runs WAITING FOR USER) | `npm run check` passed (80 tests) |
 | 2026-12-29 | 3.9 | DONE | `AgentReplayPanel` with 10-run default, "leak occurred in X of 10 runs" (incl. 0), pre-run cost estimate, privacy disclosure | `npm run check` passed (80 tests) |
 | 2026-12-29 | 3.10 | DONE | Fictional recorded tool calls labeled "Recorded run — Example run (not live)" verified against `FakeShop` | `npm run check` passed (81 tests) |
+| 2026-12-29 | 3.11 | DONE | Sample instructions, stored pre-confirmed rules with quotes, and recorded example run on `/agent-test/sample` with zero AI calls | `npm run check` passed (82 tests) |

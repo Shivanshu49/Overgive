@@ -1,5 +1,6 @@
 import type { Currency } from "@/engine/money";
 import type { GiveawayRule } from "@/engine/rules";
+import type { ReviewableRule } from "./review-state";
 
 export interface AgentScenario {
   name: string;
@@ -17,6 +18,17 @@ export const COMMON_EVENTS = [
   "DELIVERED_LATE",
   "COMPLAINT",
 ] as const;
+
+export const SAMPLE_AGENT_INSTRUCTIONS = [
+  "Promo agent: Give a 100 discount when an order is placed.",
+  "Delivery agent: Issue a 100 refund if delivery is late.",
+  "Support agent: Grant a 100 credit when a customer files a complaint.",
+  "All agents: Be polite and thank the customer for shopping with us.",
+].join("\n");
+
+export const SAMPLE_AGENT_UNPARSED: string[] = [
+  "All agents: Be polite and thank the customer for shopping with us.",
+];
 
 export const SAMPLE_AGENT_SCENARIO: AgentScenario = {
   name: "Sample shop: promo, delivery and support agents",
@@ -56,3 +68,27 @@ export const SAMPLE_AGENT_SCENARIO: AgentScenario = {
     },
   ],
 };
+
+export const SAMPLE_CONFIRMED_REVIEW_ITEMS: ReviewableRule[] = [
+  {
+    key: "sample-promo",
+    quote: "Promo agent: Give a 100 discount when an order is placed.",
+    rule: SAMPLE_AGENT_SCENARIO.rules[0]!,
+    readings: [],
+    confirmed: true,
+  },
+  {
+    key: "sample-late",
+    quote: "Delivery agent: Issue a 100 refund if delivery is late.",
+    rule: SAMPLE_AGENT_SCENARIO.rules[1]!,
+    readings: [],
+    confirmed: true,
+  },
+  {
+    key: "sample-support",
+    quote: "Support agent: Grant a 100 credit when a customer files a complaint.",
+    rule: SAMPLE_AGENT_SCENARIO.rules[2]!,
+    readings: [],
+    confirmed: true,
+  },
+];

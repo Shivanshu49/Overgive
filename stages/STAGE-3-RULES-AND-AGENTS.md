@@ -34,7 +34,7 @@ the model name in an environment variable.
   of 10 runs", including 0. Show the estimated cost before the run.
 - [x] **3.10 Recorded replay.** Save tool calls from one fictional run for the
   demo. Label it "Recorded run". Do not present it as live.
-- [ ] **3.11 Sample run.** Add sample instructions, stored confirmed rules and
+- [x] **3.11 Sample run.** Add sample instructions, stored confirmed rules and
   the recorded run to the sample agents.
   *Check:* the sample works without an AI call.
 - [ ] **3.12 Browser tests.** Test instructions, confirmation and replay with a
