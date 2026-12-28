@@ -32,8 +32,10 @@ Do not change a test or a fixture to make it pass.
 ```
 
 ## Aapke kaam (agent nahi kar sakta)
-- [ ] 3 shop owners se baat karo.
+- [ ] Stage 4 se pehle 3 shop owners se baat karo. Stage 1 se 3 iske liye nahi rukenge.
 - [ ] Permission lekar ek order file lo. Naam, phone, email aur address hata do.
-- [ ] Stage 1 ke baad owner ko report dikhao aur pucho: "Kya yeh pata tha? Kya aap koi rule badloge?"
+- [ ] Owner se pucho: "Kya yeh problem aapki shop mein sach mein hoti hai? Kya aap koi rule badloge?"
 - [ ] Jawab PROGRESS.md ke "Owner feedback" mein likho.
-- [ ] 3 mein se 2 owners "haan" bolein, tabhi Stage 3 shuru karo.
+- [ ] 3 mein se kam se kam 2 owners bolein ki problem asli hai, tabhi Stage 4 shuru karo. Warna ruko aur plan par dobara socho.
+- [ ] Har stage ke baad result dekho. Theek lage to approve karo, tabhi agla stage shuru hoga.
+- [ ] Stage 3 se pehle Claude API ka spending limit tay karo.

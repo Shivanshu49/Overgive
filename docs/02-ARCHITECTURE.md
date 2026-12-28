@@ -8,23 +8,27 @@ Use current stable versions that support each other. Check peer dependencies.
 If two versions conflict, use the newest version that both support. Do not use
 `--force` or `--legacy-peer-deps`. Commit the lock file.
 
-## Stages 1 to 3 run in the browser
-There is no server route, database, login, analytics or AI. The merchant's
-file does not leave the browser.
+## Browser and server
+Stages 1 and 2 have no server route and no AI. Next.js server routes start in
+Stage 3.
+
+- Order files stay in the browser in all stages.
+- Only agent rule text goes to the server and the AI provider.
+- There is no database and no login in any stage.
 
 ## Services
 Do not install or connect a service before its stage.
 
 | Service | Use | Starts |
 |---|---|---|
-| Claude API | Read rules and run agent replay, from the server only | Stage 4 |
-| Upstash Redis | Rate limit counters for the Stage 4 server route | Stage 4 |
+| Claude API | Read rules and run agent replay, from the server only | Stage 3 |
+| Upstash Redis | Rate limit counters for the server routes | Stage 3 |
 | Vercel | Hosting | Stage 5, after the user approves the deployment |
 | GitHub Actions | CI: `npm run check` and `npm run test:e2e` | Stage 5 at the latest |
 | Sentry | Error reports without merchant data | Stage 5 |
 
-There is no database and no login in Stages 1 to 5. Upstash Redis holds only
-counters that expire. It never holds merchant data or rule text.
+Upstash Redis is not an app database. It holds only counters that expire. It
+never holds merchant data or rule text.
 
 Sentry must not receive file contents, row values, rule text or request bodies.
 Keep session replay off.
@@ -35,20 +39,27 @@ src/
   engine/           pure functions, no imports from other src folders
     money.ts        parse and format minor units
     types.ts        shared types
-    classify.ts     Stage 1 order classification
-    report.ts       Stage 1 totals and groups
-    limits.ts       Stage 2 limit replay
-    search.ts       Stage 3 rule search
+    classify.ts     order classification
+    report.ts       leak report totals and groups
+    limits.ts       Later: limit replay, not in the current plan
+    search.ts       loss path search
   import/           CSV parsing and row validation
   workers/          runs import and engine work off the main thread
   features/         UI, grouped by feature
   app/              routes and layout
-  ai/               Stage 4 only, server code
+  ai/               server code, from Stage 3
 tests/              unit, property and browser tests
 fixtures/           fixed inputs and expected results
 ```
 
 ## Data flow
+Agent test:
+```text
+rule text -> server route -> Claude API -> rules with quotes -> user confirms
+          -> loss path search in the browser -> result -> UI
+```
+
+Leak report, in the browser only:
 ```text
 CSV -> validate rows -> typed orders -> engine -> report -> UI
                      \-> row problems ------------------/

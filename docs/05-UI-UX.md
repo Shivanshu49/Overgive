@@ -1,16 +1,30 @@
 # UI and UX
 
-## Main path
-1. **Start:** one sentence, one main button "Try sample data", and a second
-   action "Use my files".
-2. **Upload:** two file areas, templates, the two double-count rules, and the
-   text "Your files stay in this browser".
-3. **Check:** valid rows, rejected rows and reasons. The user can continue
-   with valid rows after a clear warning.
-4. **Report:** main number, top combinations, then the order list.
-5. **Order detail:** a step-by-step calculation from price to final profit.
+## Start
+One sentence, one main button "Test sample agents", and a second action "Check
+past orders".
 
-## Report text
+## Main path: agent test
+1. **Agent instructions:** paste the text for each agent. Before sending, say
+   that this text goes to the AI provider.
+2. **Confirm rules:** each quote beside its rule, and all unparsed text. The
+   user confirms, edits or removes each rule and selects the possible events.
+3. **Loss path:** the steps, with the profit after each step.
+4. **Agent replay:** "leak occurred in X of 10 runs", including 0.
+5. **Shared limit:** the suggested limit and its effect on normal examples.
+
+Stage 2 builds the rule form, the loss path and the shared limit. Stage 3 adds
+the agent instructions, the confirmation and the agent replay.
+
+## Second path: past orders (Stage 4)
+1. **Upload:** two file areas, templates, sample data, the two double-count
+   rules, and the text "Your files stay in this browser".
+2. **Check:** valid rows, rejected rows and reasons. The user can continue
+   with valid rows after a clear warning.
+3. **Report:** main number, top combinations, then the order list.
+4. **Order detail:** a step-by-step calculation from price to final profit.
+
+## Leak report text
 Main number example: "₹150.01 lost across 3 orders because giveaways
 combined." Show the currency from the file. Show separate, smaller numbers for
 single leaks, orders already below the limit, and orders to review.

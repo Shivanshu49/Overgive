@@ -1,7 +1,8 @@
 # Security and launch
 
-## Stages 1 to 3
-- No analytics, session replay, remote fonts or third-party scripts.
+## Browser and order files (all stages)
+- No analytics, session replay, remote fonts or third-party scripts. The one
+  exception is Sentry from Stage 5, without merchant data.
 - Keep merchant data in memory only. Do not use localStorage or IndexedDB.
 - Show CSV text as text, never as HTML.
 - If you export CSV, put `'` before a text cell that starts with `=`, `+`, `-`,
@@ -10,7 +11,7 @@
   remove it. Do not show its values.
 - Check file size before parsing. Do not trust the file extension.
 
-## Stage 4 server route
+## Server routes (from Stage 3)
 - Keep the AI key on the server. Commit `.env.example`, never `.env`.
 - Validate the request and response with Zod.
 - Limit input to 10,000 characters. Set a timeout and a maximum output size.

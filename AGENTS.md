@@ -1,7 +1,8 @@
 # Agent instructions: Crossfire
 
-Crossfire shows online shops where discounts, refunds and credits lost money
-together. Later, it tests new offers and AI agents before launch.
+Crossfire tests AI agents before launch. It finds how agents that each obey
+their own rules can lose money together. A smaller second part shows online
+shops where past discounts, refunds and credits lost money together.
 
 ## Read in this order
 1. `PROGRESS.md`: current stage and next task
@@ -25,6 +26,10 @@ route, a dependency or a deployment.
 ## Hard rules
 - Do not commit, push, merge or deploy without the user's explicit approval.
 - Do not start the next stage until the user approves the current gate.
+- Do not start Stage 4 until the user has talked to 3 shop owners. If fewer
+  than 2 say the problem is real, stop and ask the user. This does not block
+  Stages 1 to 3.
+- Do not build `stages/LATER-LIMIT-REPLAY.md`. It is not in the current plan.
 - Do not add features that the current stage does not name.
 - Do not edit a fixture or weaken a test to make it pass. If a fixture looks
   wrong, show the calculation and ask.

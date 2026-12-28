@@ -1,28 +1,34 @@
 # Product
 
 ## Problem
-A shop gives a discount, then a late-delivery refund, then a support credit.
-Different people, apps or AI agents give them. Each one is acceptable alone.
-Together they can cost more than the profit on the order.
+A shop uses AI agents to give discounts, late-delivery refunds and support
+credits. Each agent obeys its own rules, and each giveaway is acceptable alone.
+Together they can cost more than the profit on the order. People and apps can
+cause the same loss, so it can also be in past orders.
 
 ## User
 The owner or operations person of an online shop, in any country. This person
-knows orders and offers, but does not write code.
+knows orders, offers and agent instructions, but does not write code.
 
 ## Promise
-> Crossfire finds where your discounts, refunds and credits lost money
-> together, and tests new offers and AI agents before they do it again.
+> Crossfire tests your AI agents before launch, and finds how agents that each
+> obey their own rules can lose money together. It also shows where past
+> discounts, refunds and credits already did.
 
 ## Two parts, one engine
-1. **Find:** read past orders and show combined losses.
-2. **Prevent:** test new rules and show how they can cause a loss.
+1. **Agent test (main):** read agent instructions, let the user confirm the
+   rules, find a loss path, replay it with real agents and suggest a shared
+   limit.
+2. **Leak report (smaller):** read past orders and show combined losses.
 
 ## Example
 Price 1,000. Cost 750. Profit before giveaways 250.
-Promo 100 + late refund 100 + support credit 100 = 300.
-Final profit is -50. No single giveaway caused the loss.
+Promo discount 100 + late refund 100 + support credit 100 = 300.
+Final profit is -50. Each agent obeyed its own rules. No single giveaway caused
+the loss.
 
 ## Success
+- A new user tests sample agents in one click.
 - A new user sees a sample report in one click.
 - A user with prepared files sees a report in less than 2 minutes.
 - At least 2 of 3 shop owners say they would change a rule.
@@ -37,4 +43,6 @@ fraud scores for people, tax, accounting reports, and ad costs.
 - A past-data test cannot prove what a customer would have done.
 - Profit-report tools already exist. The useful difference is the combined
   cause, the tested limit and the pre-launch check.
+- We found no public mention of a combined limit across agents in Razorpay
+  Agent Studio. Internal controls can exist.
 - We have not yet proved how common this problem is.

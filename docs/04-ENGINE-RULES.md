@@ -54,7 +54,9 @@ In the UI, call this "one smallest combination".
   sorted A to Z. Sort groups by leak total, then count, both high to low, then
   by name.
 
-## Stage 2: limit replay
+## Limit replay (Later)
+Later: this is not in the current plan. See `stages/LATER-LIMIT-REPLAY.md`.
+
 A limit is a maximum total giveaway for one order, as a whole percent of price:
 `allowed = floor(price * percent / 100)`.
 
@@ -86,7 +88,7 @@ Recommendation:
 
 Say "would have prevented in this replay". Do not promise future savings.
 
-## Stage 3: rule search
+## Loss path search
 A rule has:
 ```text
 id, source, type
