@@ -2,10 +2,31 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import "./globals.css";
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
+  "http://localhost:3000";
+
 export const metadata: Metadata = {
-  title: "Crossfire — Pre-launch AI agent giveaway test",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "Crossfire — Pre-launch AI agent giveaway test",
+    template: "%s | Crossfire",
+  },
   description:
     "Crossfire tests AI agents before launch and finds how agents that each obey their own rules can lose money together.",
+  openGraph: {
+    title: "Crossfire — Pre-launch AI agent giveaway test",
+    description:
+      "Find how discount, refund and support credit rules combine into a loss before launch, and check past orders locally in your browser.",
+    type: "website",
+    siteName: "Crossfire",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Crossfire — Pre-launch AI agent giveaway test",
+    description:
+      "Find how discount, refund and support credit rules combine into a loss before launch.",
+  },
 };
 
 export default function RootLayout({
@@ -64,6 +85,14 @@ export default function RootLayout({
             <p>
               Profit equals list price minus product cost minus giveaways. Shipping, payment fees, tax and ads are excluded.
             </p>
+            <nav aria-label="Legal" className="flex items-center gap-4">
+              <Link href="/privacy" className="underline underline-offset-4">
+                Privacy
+              </Link>
+              <Link href="/terms" className="underline underline-offset-4">
+                Terms
+              </Link>
+            </nav>
           </div>
         </footer>
       </body>

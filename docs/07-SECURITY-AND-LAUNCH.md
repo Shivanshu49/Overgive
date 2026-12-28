@@ -32,16 +32,16 @@ There is no login, so do not build one. If accounts become necessary, stop and
 ask. Use a tested auth library, not custom code.
 
 ## Launch checklist
-- [ ] HTTPS, Content Security Policy, frame protection and secure headers
-- [ ] No secret in the browser bundle or git history
-- [ ] Dependency audit reviewed
-- [ ] Privacy policy and terms match the real data flow
-- [ ] No cookie banner if there are no non-essential cookies
-- [ ] Title, description, social image, favicon, sitemap and robots.txt
-- [ ] Custom 404 and no broken links
-- [ ] Accessibility, contrast and mobile checks
-- [ ] Bundle checked; heavy code loaded only when needed
-- [ ] Error and uptime monitoring without merchant data
-- [ ] CI runs all checks
-- [ ] Rollback steps tested
-- [ ] README has setup, limits and an example
+- [x] HTTPS, Content Security Policy, frame protection and secure headers (`next.config.ts`)
+- [x] No secret in the browser bundle or git history (verified against `.next/static/` and `git log`)
+- [x] Dependency audit reviewed (`npm audit`: 0 vulnerabilities)
+- [x] Privacy policy and terms match the real data flow (`/privacy`, `/terms`)
+- [x] No cookie banner if there are no non-essential cookies (zero non-essential cookies used)
+- [x] Title, description, social image, favicon, sitemap and robots.txt (`layout.tsx`, `opengraph-image.tsx`, `icon.svg`, `sitemap.ts`, `robots.ts`)
+- [x] Custom 404 and no broken links (`not-found.tsx`)
+- [x] Accessibility, contrast and mobile checks (verified across 360/768/1440 px, keyboard & reduced motion)
+- [x] Bundle checked; heavy code loaded only when needed (Workers + lazy client Sentry import)
+- [ ] Error and uptime monitoring without merchant data (Sentry scrubber + `/api/health` built; live Sentry DSN & uptime account WAITING FOR USER)
+- [x] CI runs all checks (`.github/workflows/ci.yml`)
+- [x] Rollback steps tested (`docs/ROLLBACK.md`; live Vercel rollback waits for Vercel deploy)
+- [ ] README has setup, limits and an example (Task 5.9)

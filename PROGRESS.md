@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 5 (`stages/STAGE-5-BENCHMARK-AND-LAUNCH.md`)
-**Next task:** 5.7
+**Next task:** 5.8
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -88,3 +88,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 5.4 | DONE | Serious single-prompt AI baseline (`src/ai/benchmark-baseline.ts`) and published spec (`benchmark/BASELINE-PROMPT.md`) | `npm run check` passed (115 tests) |
 | 2026-12-29 | 5.5 | WAITING FOR USER | Built 3-run benchmark harness (`src/ai/benchmark-runner.ts`, `scripts/run-benchmark.mts`); deterministic engine search measured 20/20 on open sets; live AI baseline, AI extraction & closed sets WAITING FOR USER | `npm run check` passed (117 tests) |
 | 2026-12-29 | 5.6 | WAITING FOR USER | Published `benchmark/RESULTS.md` recording only measured open deterministic search (0 errors) and honest pending sections for live AI + closed-set error analysis | `npm run check` passed (117 tests) |
+| 2026-12-29 | 5.7 | WAITING FOR USER | Launch checklist built: CSP/security headers, `/privacy`, `/terms`, `not-found`, OG image/icon/sitemap/robots, `/api/health`, lazy scrubbed Sentry init, GitHub Actions CI, `docs/ROLLBACK.md`, 0 npm vulns, 0 bundle secrets; live Sentry/uptime/Vercel accounts WAITING FOR USER | `npm run check` passed (119 tests) |
