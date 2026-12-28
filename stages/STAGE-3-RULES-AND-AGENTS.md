@@ -10,7 +10,7 @@ Before you write provider code, read the provider's current documentation. Put
 the model name in an environment variable.
 
 ## Part A: read rules
-- [ ] **3.1 Extraction schema.** Each rule has the Stage 2 fields, an exact
+- [x] **3.1 Extraction schema.** Each rule has the Stage 2 fields, an exact
   `quote`, and a list of possible readings. Unread text goes in `unparsed`.
 - [ ] **3.2 Server route.** Follow `docs/07-SECURITY-AND-LAUNCH.md`.
   *Check:* input limit, timeout, bad output and rate limit have tests.

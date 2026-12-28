@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 3 (`stages/STAGE-3-RULES-AND-AGENTS.md`)
-**Next task:** 3.1
+**Next task:** 3.2
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -54,3 +54,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 2.7 | DONE | Shared limit engine (`src/engine/shared-limit.ts`) + UI panel with normal and custom examples | `npm run check` passed (59 tests, Task 2.7 check verified) |
 | 2026-12-29 | 2.8 | DONE | Start screen with one-click "Test sample agents" opening loss path with no AI call | `npm run check` passed (59 tests) |
 | 2026-12-29 | 2.9 | DONE | Playwright setup + Stage 2 E2E tests (sample, rule form, result, shared limit) + Stage 2 gate review | `npm run check` (59 tests) and `npm run test:e2e` (3 tests) passed |
+| 2026-12-29 | 3.1 | DONE | Extraction Zod schemas (Stage 2 fields, exact quote, possible readings, unparsed, 10k char limit) | `npm run check` passed (62 tests) |
