@@ -17,7 +17,7 @@ and find the smallest cause. No product screens, AI, server, database or login.
   *Check:* every order matches `fixtures/stage1/expected.json` for both floors.
 - [x] **1.4 Report.** Build totals, counts and source groups.
   *Check:* the summary matches both floors in the same file.
-- [ ] **1.5 Property tests.** Add the Stage 1 property tests.
+- [x] **1.5 Property tests.** Add the Stage 1 property tests.
   *Check:* they pass with at least 500 runs each.
 
 ## Gate

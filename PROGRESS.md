@@ -1,11 +1,11 @@
 # Progress
 
 **Branch:** `build/full`
-**Current stage:** 1 (`stages/STAGE-1-CORE-ENGINE.md`)
-**Next task:** 1.5
+**Current stage:** 2 (`stages/STAGE-2-LOSS-PATH.md`)
+**Next task:** 2.1
 
 ## Stage gates
-- [ ] Stage 1: core engine, verified by stage review
+- [x] Stage 1: core engine, verified by stage review
 - [ ] Stage 2: loss path, verified by stage review
 - [ ] Stage 3: plain-English rules and agent replay, verified by stage review
 - [ ] Owner check: not done (user talked to 3 shop owners, at least 2 say the problem is real)
@@ -27,6 +27,10 @@ Not in the current plan: `stages/LATER-LIMIT-REPLAY.md`.
 Do not write owner names or customer data here.
 
 ## Stage reports
+### Stage 1: core engine (2026-12-29)
+- **Status:** Complete (Tasks 1.1 to 1.5 DONE).
+- **Verification:** `npm run check` passed (typecheck, lint, 5 test files / 26 tests including 5 fast-check property tests at 500 runs each, production build). All orders, summary totals and source groups match `fixtures/stage1/expected.json` at both floor=0 and floor=10000. Fixtures untouched. ESLint blocks engine imports from non-engine modules and blocks `src/**` from `tests/helpers/`.
+- **Known limits:** No CSV validation/importer yet (Task 4.1). No product screens, loss-path search, AI or server routes yet. Profit excludes shipping, payment fees, tax and ad costs.
 
 ## Log
 | Date | Task | Status | Result | Check output |
@@ -35,3 +39,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 1.2 | DONE | Integer minor-unit `parseMoney` and `formatMoney` in `src/engine/money.ts` | `npm run check` passed (11 tests) |
 | 2026-12-29 | 1.3 | DONE | Order types, classification, leakAmount, smallestCause, test fixture CSV helper | `npm run check` passed (16 tests, both floors match fixture) |
 | 2026-12-29 | 1.4 | DONE | Leak report summary totals, review counts and source groups (`src/engine/report.ts`) | `npm run check` passed (21 tests, both floors match fixture) |
+| 2026-12-29 | 1.5 | DONE | 5 Stage 1 property tests (500 runs each) + Stage 1 gate review | `npm run check` passed (26 tests) |
