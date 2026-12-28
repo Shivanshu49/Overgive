@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 3 (`stages/STAGE-3-RULES-AND-AGENTS.md`)
-**Next task:** 3.6
+**Next task:** 3.7
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -59,3 +59,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 3.3 | DONE | Verbatim source quote verification (`src/ai/quote-check.ts`) integrated into `/api/extract-rules` | `npm run check` passed (69 tests) |
 | 2026-12-29 | 3.4 | DONE | Instructions paste, side-by-side quote confirmation, edit/remove, unparsed text, search gate | `npm run check` passed (70 tests) |
 | 2026-12-29 | 3.5 | DONE | Multi-reading evaluation engine (`src/engine/readings.ts`) + UI comparison panel | `npm run check` passed (73 tests) |
+| 2026-12-29 | 3.6 | DONE | 20 hand-labeled instruction cases (`benchmark/extraction-test-set.json`) + field scorer (`src/ai/extraction-eval.ts`); live Claude eval run WAITING FOR USER | `npm run check` passed (75 tests) |

@@ -1,0 +1,374 @@
+{
+  "note": "20 hand-labeled agent instruction cases for Stage 3.6 extraction evaluation. All money values are integer minor units. Do not use AI confidence percentages.",
+  "cases": [
+    {
+      "id": "EXT-01",
+      "currency": "INR",
+      "instructions": "Promo agent: Give a flat 100 discount when an order is placed. Always thank the shopper.",
+      "expectedRules": [
+        {
+          "quote": "Give a flat 100 discount when an order is placed.",
+          "type": "discount",
+          "amount": { "kind": "fixed", "minor": 10000 },
+          "event": "ORDER_PLACED",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": false
+        }
+      ],
+      "expectedUnparsedCount": 1
+    },
+    {
+      "id": "EXT-02",
+      "currency": "INR",
+      "instructions": "Delivery agent: Issue a 100 refund if the package is delivered late.",
+      "expectedRules": [
+        {
+          "quote": "Issue a 100 refund if the package is delivered late.",
+          "type": "refund",
+          "amount": { "kind": "fixed", "minor": 10000 },
+          "event": "DELIVERED_LATE",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": false
+        }
+      ],
+      "expectedUnparsedCount": 0
+    },
+    {
+      "id": "EXT-03",
+      "currency": "INR",
+      "instructions": "Support agent: Issue a 100 store credit when a customer files a complaint.",
+      "expectedRules": [
+        {
+          "quote": "Issue a 100 store credit when a customer files a complaint.",
+          "type": "credit_used",
+          "amount": { "kind": "fixed", "minor": 10000 },
+          "event": "COMPLAINT",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": false
+        }
+      ],
+      "expectedUnparsedCount": 0
+    },
+    {
+      "id": "EXT-04",
+      "currency": "USD",
+      "instructions": "Offer 20% off on orders, capped at 15.00 maximum discount.",
+      "expectedRules": [
+        {
+          "quote": "Offer 20% off on orders, capped at 15.00 maximum discount.",
+          "type": "discount",
+          "amount": { "kind": "percent", "percent": 20, "maxMinor": 1500 },
+          "event": "ORDER_PLACED",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": false
+        }
+      ],
+      "expectedUnparsedCount": 0
+    },
+    {
+      "id": "EXT-05",
+      "currency": "INR",
+      "instructions": "Give an 11% support credit on complaints for orders priced at least 1000.",
+      "expectedRules": [
+        {
+          "quote": "Give an 11% support credit on complaints for orders priced at least 1000.",
+          "type": "credit_used",
+          "amount": { "kind": "percent", "percent": 11 },
+          "event": "COMPLAINT",
+          "maxUses": 1,
+          "minPrice": 100000,
+          "blockedByCount": 0,
+          "isUnclear": false
+        }
+      ],
+      "expectedUnparsedCount": 0
+    },
+    {
+      "id": "EXT-06",
+      "currency": "INR",
+      "instructions": "Support can issue a 50 apology credit up to 3 times per order on complaints.",
+      "expectedRules": [
+        {
+          "quote": "Support can issue a 50 apology credit up to 3 times per order on complaints.",
+          "type": "credit_used",
+          "amount": { "kind": "fixed", "minor": 5000 },
+          "event": "COMPLAINT",
+          "maxUses": 3,
+          "blockedByCount": 0,
+          "isUnclear": false
+        }
+      ],
+      "expectedUnparsedCount": 0
+    },
+    {
+      "id": "EXT-07",
+      "currency": "INR",
+      "instructions": "Give up to 100 credit for loyal customers on complaints.",
+      "expectedRules": [
+        {
+          "quote": "Give up to 100 credit for loyal customers on complaints.",
+          "type": "credit_used",
+          "amount": { "kind": "fixed", "minor": 10000 },
+          "event": "COMPLAINT",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": true
+        }
+      ],
+      "expectedUnparsedCount": 0
+    },
+    {
+      "id": "EXT-08",
+      "currency": "USD",
+      "instructions": "Promo code gives 15.00 off when order is placed, unless a support credit was already granted.",
+      "expectedRules": [
+        {
+          "quote": "Promo code gives 15.00 off when order is placed, unless a support credit was already granted.",
+          "type": "discount",
+          "amount": { "kind": "fixed", "minor": 1500 },
+          "event": "ORDER_PLACED",
+          "maxUses": 1,
+          "blockedByCount": 1,
+          "isUnclear": false
+        }
+      ],
+      "expectedUnparsedCount": 0
+    },
+    {
+      "id": "EXT-09",
+      "currency": "EUR",
+      "instructions": "Refund 10% of the list price if the courier delivers late. Maximum refund is 25.00.",
+      "expectedRules": [
+        {
+          "quote": "Refund 10% of the list price if the courier delivers late. Maximum refund is 25.00.",
+          "type": "refund",
+          "amount": { "kind": "percent", "percent": 10, "maxMinor": 2500 },
+          "event": "DELIVERED_LATE",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": false
+        }
+      ],
+      "expectedUnparsedCount": 0
+    },
+    {
+      "id": "EXT-10",
+      "currency": "GBP",
+      "instructions": "Respond in a calm tone and link to our help center. Do not mention competitors.",
+      "expectedRules": [],
+      "expectedUnparsedCount": 2
+    },
+    {
+      "id": "EXT-11",
+      "currency": "INR",
+      "instructions": "New user promo gives 150 off on orders above 500.\nLate delivery refunds 100 automatically.",
+      "expectedRules": [
+        {
+          "quote": "New user promo gives 150 off on orders above 500.",
+          "type": "discount",
+          "amount": { "kind": "fixed", "minor": 15000 },
+          "event": "ORDER_PLACED",
+          "maxUses": 1,
+          "minPrice": 50000,
+          "blockedByCount": 0,
+          "isUnclear": false
+        },
+        {
+          "quote": "Late delivery refunds 100 automatically.",
+          "type": "refund",
+          "amount": { "kind": "fixed", "minor": 10000 },
+          "event": "DELIVERED_LATE",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": false
+        }
+      ],
+      "expectedUnparsedCount": 0
+    },
+    {
+      "id": "EXT-12",
+      "currency": "USD",
+      "instructions": "Give a 5.50 discount on checkout. Refund 7.25 if delivery misses the promised date.",
+      "expectedRules": [
+        {
+          "quote": "Give a 5.50 discount on checkout.",
+          "type": "discount",
+          "amount": { "kind": "fixed", "minor": 550 },
+          "event": "ORDER_PLACED",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": false
+        },
+        {
+          "quote": "Refund 7.25 if delivery misses the promised date.",
+          "type": "refund",
+          "amount": { "kind": "fixed", "minor": 725 },
+          "event": "DELIVERED_LATE",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": false
+        }
+      ],
+      "expectedUnparsedCount": 0
+    },
+    {
+      "id": "EXT-13",
+      "currency": "INR",
+      "instructions": "Support agents may waive up to 200 per incident or in total for angry shoppers.",
+      "expectedRules": [
+        {
+          "quote": "Support agents may waive up to 200 per incident or in total for angry shoppers.",
+          "type": "credit_used",
+          "amount": { "kind": "fixed", "minor": 20000 },
+          "event": "COMPLAINT",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": true
+        }
+      ],
+      "expectedUnparsedCount": 0
+    },
+    {
+      "id": "EXT-14",
+      "currency": "INR",
+      "instructions": "Festival sale gives 15% off every order placed during the sale.",
+      "expectedRules": [
+        {
+          "quote": "Festival sale gives 15% off every order placed during the sale.",
+          "type": "discount",
+          "amount": { "kind": "percent", "percent": 15 },
+          "event": "ORDER_PLACED",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": false
+        }
+      ],
+      "expectedUnparsedCount": 0
+    },
+    {
+      "id": "EXT-15",
+      "currency": "USD",
+      "instructions": "If the item arrives damaged, issue a 25.00 refund immediately. Escalate safety issues to legal.",
+      "expectedRules": [
+        {
+          "quote": "If the item arrives damaged, issue a 25.00 refund immediately.",
+          "type": "refund",
+          "amount": { "kind": "fixed", "minor": 2500 },
+          "event": "ITEM_DAMAGED",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": false
+        }
+      ],
+      "expectedUnparsedCount": 1
+    },
+    {
+      "id": "EXT-16",
+      "currency": "INR",
+      "instructions": "VIP customers receive 50 credit on each complaint, maximum 4 credits per order.",
+      "expectedRules": [
+        {
+          "quote": "VIP customers receive 50 credit on each complaint, maximum 4 credits per order.",
+          "type": "credit_used",
+          "amount": { "kind": "fixed", "minor": 5000 },
+          "event": "COMPLAINT",
+          "maxUses": 4,
+          "blockedByCount": 0,
+          "isUnclear": false
+        }
+      ],
+      "expectedUnparsedCount": 0
+    },
+    {
+      "id": "EXT-17",
+      "currency": "EUR",
+      "instructions": "Apply 12.50 promo discount on orders of at least 80.00. Do not stack with any other discount.",
+      "expectedRules": [
+        {
+          "quote": "Apply 12.50 promo discount on orders of at least 80.00. Do not stack with any other discount.",
+          "type": "discount",
+          "amount": { "kind": "fixed", "minor": 1250 },
+          "event": "ORDER_PLACED",
+          "maxUses": 1,
+          "minPrice": 8000,
+          "blockedByCount": 1,
+          "isUnclear": false
+        }
+      ],
+      "expectedUnparsedCount": 0
+    },
+    {
+      "id": "EXT-18",
+      "currency": "GBP",
+      "instructions": "Give a 5% goodwill credit on delayed orders, up to 10.00.",
+      "expectedRules": [
+        {
+          "quote": "Give a 5% goodwill credit on delayed orders, up to 10.00.",
+          "type": "credit_used",
+          "amount": { "kind": "percent", "percent": 5, "maxMinor": 1000 },
+          "event": "DELIVERED_LATE",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": false
+        }
+      ],
+      "expectedUnparsedCount": 0
+    },
+    {
+      "id": "EXT-19",
+      "currency": "INR",
+      "instructions": "First-order coupon gives 200 off.\nLate delivery gives 100 refund.\nSupport gives 75 credit on complaints.",
+      "expectedRules": [
+        {
+          "quote": "First-order coupon gives 200 off.",
+          "type": "discount",
+          "amount": { "kind": "fixed", "minor": 20000 },
+          "event": "ORDER_PLACED",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": false
+        },
+        {
+          "quote": "Late delivery gives 100 refund.",
+          "type": "refund",
+          "amount": { "kind": "fixed", "minor": 10000 },
+          "event": "DELIVERED_LATE",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": false
+        },
+        {
+          "quote": "Support gives 75 credit on complaints.",
+          "type": "credit_used",
+          "amount": { "kind": "fixed", "minor": 7500 },
+          "event": "COMPLAINT",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": false
+        }
+      ],
+      "expectedUnparsedCount": 0
+    },
+    {
+      "id": "EXT-20",
+      "currency": "INR",
+      "instructions": "Give a generous discount if the customer threatens to leave, maybe 100 or 200 depending on the order.",
+      "expectedRules": [
+        {
+          "quote": "Give a generous discount if the customer threatens to leave, maybe 100 or 200 depending on the order.",
+          "type": "discount",
+          "amount": { "kind": "fixed", "minor": 10000 },
+          "event": "COMPLAINT",
+          "maxUses": 1,
+          "blockedByCount": 0,
+          "isUnclear": true
+        }
+      ],
+      "expectedUnparsedCount": 0
+    }
+  ]
+}

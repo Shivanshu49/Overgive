@@ -21,7 +21,7 @@ the model name in an environment variable.
 - [x] **3.5 Two readings.** For an unclear rule, search with each reading. Say
   if the leak occurs in all readings or only some.
   Example: "up to 100 for loyal customers" can mean per order or in total.
-- [ ] **3.6 Test set.** Write 20 instructions with hand-made answers. Report
+- [x] **3.6 Test set.** Write 20 instructions with hand-made answers. Report
   correct, wrong and missed fields. Do not show an AI confidence percent as
   proof.
 
