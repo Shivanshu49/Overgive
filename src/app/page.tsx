@@ -1,10 +1,78 @@
+import Link from "next/link";
+
 export default function HomePage() {
   return (
-    <main className="mx-auto max-w-3xl px-6 py-16">
-      <h1 className="text-2xl font-semibold">Crossfire</h1>
-      <p className="mt-2 text-base">
-        Core engine setup is in progress. Product screens start in Stage 2.
-      </p>
-    </main>
+    <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12">
+        <section className="lg:col-span-7">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            Test how separate AI agents combine into a loss before launch
+          </h1>
+          <p
+            className="mt-4 max-w-xl text-base sm:text-lg"
+            style={{ color: "var(--ink-secondary)" }}
+          >
+            Crossfire checks your discount, refund and support credit rules together, finds the shortest and largest loss paths, and suggests one shared order budget.
+          </p>
+
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link
+              href="/agent-test/sample"
+              className="cf-btn cf-btn-primary px-6 text-base"
+            >
+              Test sample agents
+            </Link>
+            <Link
+              href="/agent-test"
+              className="cf-btn cf-btn-secondary px-5 text-base"
+            >
+              Enter your own rules
+            </Link>
+          </div>
+
+          <p className="mt-4 text-sm" style={{ color: "var(--ink-muted)" }}>
+            The sample test runs locally in your browser with no AI call and no login.
+          </p>
+        </section>
+
+        <aside
+          aria-label="Worked example"
+          className="cf-panel p-5 sm:p-6 lg:col-span-5"
+        >
+          <h2 className="text-base font-semibold">How three valid rules lose money</h2>
+          <table className="mt-4 w-full border-collapse text-sm">
+            <tbody>
+              <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                <td className="py-2 pr-3" style={{ color: "var(--ink-secondary)" }}>
+                  List price minus product cost
+                </td>
+                <td className="tabular-money py-2 font-medium">₹250.00</td>
+              </tr>
+              <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                <td className="py-2 pr-3">Promo discount</td>
+                <td className="tabular-money py-2">-₹100.00</td>
+              </tr>
+              <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                <td className="py-2 pr-3">Late delivery refund</td>
+                <td className="tabular-money py-2">-₹100.00</td>
+              </tr>
+              <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                <td className="py-2 pr-3">Support credit used</td>
+                <td className="tabular-money py-2">-₹100.00</td>
+              </tr>
+              <tr>
+                <td className="pt-3 pr-3 font-semibold">Final profit on order</td>
+                <td
+                  className="tabular-money pt-3 font-semibold"
+                  style={{ color: "var(--status-loss-ink)" }}
+                >
+                  -₹50.00 loss
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </aside>
+      </div>
+    </div>
   );
 }

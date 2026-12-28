@@ -20,7 +20,7 @@ a loss before launch.
   *Check:* price 1000, cost 750, floor 0, promo 100, late refund 100 and credit
   100, each used once. Reserve is 100, budget is 150, lowest profit is 0, and
   there is no leak in any order of steps.
-- [ ] **2.8 Start screen and sample agents.** "Test sample agents" loads promo,
+- [x] **2.8 Start screen and sample agents.** "Test sample agents" loads promo,
   delivery and support rules and shows the loss path.
   *Check:* the loss path opens in one click.
 - [ ] **2.9 Browser tests.** Set up Playwright. Test the sample, rule form,
