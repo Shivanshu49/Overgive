@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 3 (`stages/STAGE-3-RULES-AND-AGENTS.md`)
-**Next task:** 3.5
+**Next task:** 3.6
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -58,3 +58,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 3.2 | DONE | `/api/extract-rules` route, `.env.example`, Upstash rate limiter, timeout/bad-output/10k-limit/safe-log tests (live keys/Upstash WAITING FOR USER) | `npm run check` passed (67 tests) |
 | 2026-12-29 | 3.3 | DONE | Verbatim source quote verification (`src/ai/quote-check.ts`) integrated into `/api/extract-rules` | `npm run check` passed (69 tests) |
 | 2026-12-29 | 3.4 | DONE | Instructions paste, side-by-side quote confirmation, edit/remove, unparsed text, search gate | `npm run check` passed (70 tests) |
+| 2026-12-29 | 3.5 | DONE | Multi-reading evaluation engine (`src/engine/readings.ts`) + UI comparison panel | `npm run check` passed (73 tests) |

@@ -18,7 +18,7 @@ the model name in an environment variable.
 - [x] **3.4 Confirmation screen.** Show each quote beside its rule. The user
   must confirm, edit or remove each rule. Show all unparsed text.
   *Check:* the search cannot run with an unconfirmed rule.
-- [ ] **3.5 Two readings.** For an unclear rule, search with each reading. Say
+- [x] **3.5 Two readings.** For an unclear rule, search with each reading. Say
   if the leak occurs in all readings or only some.
   Example: "up to 100 for loyal customers" can mean per order or in total.
 - [ ] **3.6 Test set.** Write 20 instructions with hand-made answers. Report

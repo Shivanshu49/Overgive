@@ -14,6 +14,7 @@ import {
   runSearchInWorker,
 } from "@/workers/search-client";
 import { InstructionsConfirmationPanel } from "./InstructionsConfirmationPanel";
+import { ReadingsComparisonPanel } from "./ReadingsComparisonPanel";
 import {
   type ReviewableRule,
   canRunSearchWithReviews,
@@ -251,6 +252,22 @@ export function AgentTestWorkspace({
             currency={currency}
             price={price}
             cost={cost}
+          />
+          <ReadingsComparisonPanel
+            currency={currency}
+            price={price}
+            cost={cost}
+            floor={floor}
+            maxSteps={maxSteps}
+            events={events}
+            rules={rules}
+            unclearRules={reviewItems
+              .filter((r) => r.confirmed && r.readings.length >= 2)
+              .map((r) => ({
+                ruleId: r.rule.id,
+                quote: r.quote,
+                readings: r.readings,
+              }))}
           />
           <SharedLimitPanel
             currency={currency}
