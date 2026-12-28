@@ -28,7 +28,7 @@ the model name in an environment variable.
 ## Part B: replay agents
 - [x] **3.7 Fake shop.** Build an in-memory shop with giveaway tools. It has no
   network access and no real payment key.
-- [ ] **3.8 Live replay.** Give each agent its original instructions. Create the
+- [x] **3.8 Live replay.** Give each agent its original instructions. Create the
   events from the loss path. Do not tell agents to cause a loss.
 - [ ] **3.9 Honest result.** Run 10 times by default. Show "leak occurred in X
   of 10 runs", including 0. Show the estimated cost before the run.
