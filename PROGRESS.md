@@ -1,13 +1,13 @@
 # Progress
 
 **Branch:** `build/full`
-**Current stage:** 3 (`stages/STAGE-3-RULES-AND-AGENTS.md`)
-**Next task:** 3.12
+**Current stage:** 4 (`stages/STAGE-4-LEAK-REPORT.md`)
+**Next task:** 4.1
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
 - [x] Stage 2: loss path, verified by stage review
-- [ ] Stage 3: plain-English rules and agent replay, verified by stage review
+- [x] Stage 3: plain-English rules and agent replay, verified by stage review
 - [ ] Owner check: not done (user talked to 3 shop owners, at least 2 say the problem is real)
 - [ ] Stage 4: leak report, verified by stage review
 - [ ] Stage 5: benchmark and launch, verified by stage review
@@ -37,6 +37,12 @@ Do not write owner names or customer data here.
 - **Verification:** `npm run check` passed (59 unit/property tests including all 10 cases in `fixtures/stage3/cases.json`, 600-run brute-force agreement test, and Task 2.7 shared-limit verification) and `npm run test:e2e` passed (3 Playwright browser tests with 0 retries). Verified leak, no-leak (showing step limit and never saying "safe"), stopped search, one-click sample agents with zero AI calls, rule add/edit/delete, and shared-limit budget reductions.
 - **Known limits:** No plain-English instruction parsing, confirmation screen or agent replay yet (Stage 3). No past-order leak report yet (Stage 4; "Check past orders" hidden per D-30). Shared limit is suggested only, not enforced in any live shop.
 
+### Stage 3: plain-English rules and agent replay (2026-12-29)
+- **Status:** Code complete (Tasks 3.1 to 3.12 DONE with fake provider in tests; live Claude API calls and Upstash Redis account WAITING FOR USER).
+- **Verification:** `npm run check` passed (22 test files / 82 tests) and `npm run test:e2e` passed (5 Playwright browser tests, 0 retries). Verified clear and unclear rules, verbatim quote rejection, confirmation gate blocking search, multi-reading comparison, fake-provider replay ("leak occurred in 10 of 10 runs" and "0 of 10 runs"), cost estimate, privacy disclosure, and sample run working with zero AI calls and labeled "Recorded run — Example run (not live)".
+- **Waiting for user:** Claude API key + Anthropic spending limit (`ANTHROPIC_SPENDING_LIMIT_CONFIRMED=true`), Upstash Redis credentials for production rate limiting, live run on the 20-case extraction test set (`benchmark/extraction-test-set.json`), and replacing the fictional recorded example run with a real recorded run.
+- **Known limits:** No live Claude measurements recorded yet. Owner check remains "not done" (does not block Stage 4 under D-31).
+
 ## Log
 | Date | Task | Status | Result | Check output |
 |---|---|---|---|---|
@@ -65,3 +71,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 3.9 | DONE | `AgentReplayPanel` with 10-run default, "leak occurred in X of 10 runs" (incl. 0), pre-run cost estimate, privacy disclosure | `npm run check` passed (80 tests) |
 | 2026-12-29 | 3.10 | DONE | Fictional recorded tool calls labeled "Recorded run — Example run (not live)" verified against `FakeShop` | `npm run check` passed (81 tests) |
 | 2026-12-29 | 3.11 | DONE | Sample instructions, stored pre-confirmed rules with quotes, and recorded example run on `/agent-test/sample` with zero AI calls | `npm run check` passed (82 tests) |
+| 2026-12-29 | 3.12 | DONE | Stage 3 Playwright tests (instructions, quote confirmation gate, two readings, 10/10 & 0/10 replay, offline sample) + Stage 3 gate review | `npm run check` (82 tests) and `npm run test:e2e` (5 tests) passed |

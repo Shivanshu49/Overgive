@@ -1,0 +1,89 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("Stage 3: Instructions, confirmation, readings and replay", () => {
+  test("5 & 6. Pasted instructions show quotes, unparsed text, two readings and block search until confirmed", async ({
+    page,
+  }) => {
+    await page.goto("/agent-test");
+
+    const pasted = [
+      "Promo agent gives 100 discount on every order.",
+      "Delivery agent refunds 100 when late.",
+      "Support agent gives up to 100 credit for loyal customers on complaints.",
+      "Always thank the customer politely.",
+    ].join("\n");
+
+    await page.getByRole("textbox", { name: "Agent instructions" }).fill(pasted);
+    await page.getByRole("button", { name: "Read rules with AI" }).click();
+
+    const confirmSection = page.getByTestId("confirmation-section");
+    await expect(confirmSection).toBeVisible();
+    await expect(confirmSection).toContainText(
+      "Promo agent gives 100 discount on every order.",
+    );
+    await expect(confirmSection).toContainText(
+      "Support agent gives up to 100 credit for loyal customers on complaints.",
+    );
+    await expect(page.getByTestId("unparsed-text-section")).toContainText(
+      "Always thank the customer politely.",
+    );
+
+    // Search MUST be blocked while any extracted rule is unconfirmed
+    const searchBtn = page.getByRole("button", { name: "Find loss path" });
+    await expect(searchBtn).toBeDisabled();
+
+    // Confirm all 3 extracted rules one by one
+    const confirmButtons = confirmSection.getByRole("button", {
+      name: "Confirm rule",
+    });
+    await expect(confirmButtons).toHaveCount(3);
+    while ((await confirmButtons.count()) > 0) {
+      await confirmButtons.first().click();
+    }
+
+    // Search is now unlocked
+    await expect(searchBtn).toBeEnabled();
+    await searchBtn.click();
+
+    await expect(page.getByTestId("search-result-view")).toBeVisible();
+    // Unclear rule triggers the multi-reading comparison panel
+    await expect(page.getByTestId("readings-comparison-panel")).toBeVisible();
+  });
+
+  test("7. Replay reports 'leak occurred in X of 10 runs' including 0 and sample shows recorded example run with no AI call", async ({
+    page,
+  }) => {
+    // Part A: Sample page opens recorded run without any /api/ request
+    const apiUrls: string[] = [];
+    page.on("request", (req) => {
+      if (req.url().includes("/api/")) {
+        apiUrls.push(req.url());
+      }
+    });
+
+    await page.goto("/agent-test/sample");
+    await expect(page.getByTestId("recorded-replay-section")).toBeVisible();
+    await expect(page.getByTestId("recorded-replay-section")).toContainText(
+      "Recorded run — Example run (not live)",
+    );
+    await expect(page.getByTestId("replay-cost-estimate")).toContainText("$");
+    expect(apiUrls).toEqual([]);
+
+    // Part B: Run live replay with fake AI response -> 10 of 10 leaks
+    await page
+      .getByRole("button", { name: "Run live replay (10 runs)" })
+      .click();
+    const liveResult = page.getByTestId("live-replay-result");
+    await expect(liveResult).toBeVisible();
+    await expect(liveResult).toContainText("leak occurred in 10 of 10 runs");
+
+    // Part C: Replace instructions with strict no-giveaway policy -> 0 of 10 leaks
+    await page
+      .getByRole("textbox", { name: "Agent instructions" })
+      .fill("No giveaway is allowed on any order.");
+    await page
+      .getByRole("button", { name: "Run live replay (10 runs)" })
+      .click();
+    await expect(liveResult).toContainText("leak occurred in 0 of 10 runs");
+  });
+});

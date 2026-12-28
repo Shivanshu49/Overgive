@@ -37,7 +37,7 @@ the model name in an environment variable.
 - [x] **3.11 Sample run.** Add sample instructions, stored confirmed rules and
   the recorded run to the sample agents.
   *Check:* the sample works without an AI call.
-- [ ] **3.12 Browser tests.** Test instructions, confirmation and replay with a
+- [x] **3.12 Browser tests.** Test instructions, confirmation and replay with a
   fake AI response.
   *Check:* `npm run check` and `npm run test:e2e` pass.
 
