@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 1 (`stages/STAGE-1-CORE-ENGINE.md`)
-**Next task:** 1.4
+**Next task:** 1.5
 
 ## Stage gates
 - [ ] Stage 1: core engine, verified by stage review
@@ -34,3 +34,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 1.1 | DONE | Next.js 16.5.3, React 19, Tailwind 4, strict TS, Vitest, fast-check, ESLint engine boundaries | `npm run check` passed (1 test, 0 vulns) |
 | 2026-12-29 | 1.2 | DONE | Integer minor-unit `parseMoney` and `formatMoney` in `src/engine/money.ts` | `npm run check` passed (11 tests) |
 | 2026-12-29 | 1.3 | DONE | Order types, classification, leakAmount, smallestCause, test fixture CSV helper | `npm run check` passed (16 tests, both floors match fixture) |
+| 2026-12-29 | 1.4 | DONE | Leak report summary totals, review counts and source groups (`src/engine/report.ts`) | `npm run check` passed (21 tests, both floors match fixture) |
