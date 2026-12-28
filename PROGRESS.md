@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 5 (`stages/STAGE-5-BENCHMARK-AND-LAUNCH.md`)
-**Next task:** 5.3
+**Next task:** 5.4
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -84,3 +84,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 4.5 | DONE | Stage 4 Playwright suite (sample/upload/bad files/order detail/keyboard/3 viewports/reduced motion/zero network leak) + Stage 4 gate review | `npm run check` (92 tests) and `npm run test:e2e` (9 tests) passed |
 | 2026-12-29 | 5.1 | WAITING FOR USER | Created 20 open sets (`benchmark/open-sets.json`: 10 leak, 10 no-leak, multi-step & unclear). Remaining 10 closed sets require another author (Task 5.2) | `npm run check` passed (93 tests) |
 | 2026-12-29 | 5.2 | WAITING FOR USER | Built closed-set process log (`benchmark/CLOSED-SET-PROCESS.md`) and schema template (`benchmark/closed-sets.template.json`); 10 closed sets require another person | `npm run check` passed (93 tests) |
+| 2026-12-29 | 5.3 | DONE | Independent brute-force label check (`tests/benchmark/labels.test.ts`); 20/20 open hand-made labels verified (auto-checks closed sets when added) | `npm run check` passed (113 tests) |

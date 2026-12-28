@@ -10,7 +10,7 @@ live AI runs, Upstash/Sentry/Vercel accounts, deployment, video recording) as
   leak in 6 steps. Include multi-step and unclear cases.
 - [ ] **5.2 Separate authors.** Ask another person to write 10 of the 30. Keep
   them closed until the code is final. Record this process.
-- [ ] **5.3 Labels.** Set labels by hand and check them with the separate
+- [x] **5.3 Labels.** Set labels by hand and check them with the separate
   brute-force code. Do not use Crossfire results as labels.
 - [ ] **5.4 Baseline.** Give one AI prompt the same rules, product, events, step
   limit and question. Publish the prompt, model and settings. Use a serious
