@@ -5,7 +5,7 @@ marked "not done" and does not block Stage 4.
 **Result:** a user loads two files and sees where giveaways combined into a
 loss. The files stay in the browser.
 
-- [ ] **4.1 Import.** Parse and validate both files. Report row problems.
+- [x] **4.1 Import.** Parse and validate both files. Report row problems.
   *Check:* good files have no problems. Bad files match
   `fixtures/stage1-bad/expected.json`.
 - [ ] **4.2 Worker and upload.** Add the "Check past orders" action on the

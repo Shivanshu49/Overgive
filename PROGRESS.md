@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 4 (`stages/STAGE-4-LEAK-REPORT.md`)
-**Next task:** 4.1
+**Next task:** 4.2
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -72,3 +72,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 3.10 | DONE | Fictional recorded tool calls labeled "Recorded run — Example run (not live)" verified against `FakeShop` | `npm run check` passed (81 tests) |
 | 2026-12-29 | 3.11 | DONE | Sample instructions, stored pre-confirmed rules with quotes, and recorded example run on `/agent-test/sample` with zero AI calls | `npm run check` passed (82 tests) |
 | 2026-12-29 | 3.12 | DONE | Stage 3 Playwright tests (instructions, quote confirmation gate, two readings, 10/10 & 0/10 replay, offline sample) + Stage 3 gate review | `npm run check` (82 tests) and `npm run test:e2e` (5 tests) passed |
+| 2026-12-29 | 4.1 | DONE | CSV importer & validator (`src/import/csv-import.ts`) matching `fixtures/stage1/` and `fixtures/stage1-bad/expected.json`, BOM/PII/size/formula checks | `npm run check` passed (86 tests) |
