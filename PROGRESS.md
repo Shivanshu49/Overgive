@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 2 (`stages/STAGE-2-LOSS-PATH.md`)
-**Next task:** 2.4
+**Next task:** 2.5
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -43,3 +43,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 2.1 | DONE | Zod rule and product schemas, `isRuleMustBePaid`, `resolveRuleAmount` in `src/engine/rules.ts` | `npm run check` passed (30 tests, validates all stage3 fixture cases) |
 | 2026-12-29 | 2.2 | DONE | BFS loss-path search with shortest/largest, blockedBy, maxSteps, state limit, optional budget (`src/engine/search.ts`) | `npm run check` passed (44 tests, all 10 stage3 fixture cases pass) |
 | 2026-12-29 | 2.3 | DONE | Independent brute-force reference search and 600-run fast-check property test | `npm run check` passed (45 tests, 600/600 agreement) |
+| 2026-12-29 | 2.4 | DONE | Search Web Worker, typed protocol, progress reporting and hard cancel (`src/workers/search*`) | `npm run check` passed (48 tests) |

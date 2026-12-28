@@ -9,7 +9,7 @@ a loss before launch.
   *Check:* all cases in `fixtures/stage3/cases.json` pass.
 - [x] **2.3 Independent check.** Add the brute-force property test.
   *Check:* both methods agree in at least 500 generated cases.
-- [ ] **2.4 Worker.** Run the search in a worker with progress and cancel.
+- [x] **2.4 Worker.** Run the search in a worker with progress and cancel.
 - [ ] **2.5 Rule form.** Add, edit and delete rules. Select possible events.
   Start with a working example.
 - [ ] **2.6 Result.** Show the shortest and largest leak as a sequence of steps
