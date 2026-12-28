@@ -12,7 +12,7 @@ a loss before launch.
 - [x] **2.4 Worker.** Run the search in a worker with progress and cancel.
 - [x] **2.5 Rule form.** Add, edit and delete rules. Select possible events.
   Start with a working example.
-- [ ] **2.6 Result.** Show the shortest and largest leak as a sequence of steps
+- [x] **2.6 Result.** Show the shortest and largest leak as a sequence of steps
   with the profit after each step.
 - [ ] **2.7 Shared limit.** Build the shared limit rules in
   `docs/04-ENGINE-RULES.md`. Put the code in `src/engine/shared-limit.ts`.

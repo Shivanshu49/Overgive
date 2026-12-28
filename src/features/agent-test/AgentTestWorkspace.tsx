@@ -14,6 +14,7 @@ import {
 } from "@/workers/search-client";
 import { RuleForm } from "./RuleForm";
 import { SAMPLE_AGENT_SCENARIO } from "./sample-data";
+import { SearchResultView } from "./SearchResultView";
 
 export interface AgentTestWorkspaceProps {
   autoRunOnMount?: boolean;
@@ -191,10 +192,13 @@ export function AgentTestWorkspace({
       )}
 
       {result && (
-        <div className="cf-panel mt-6 p-5" data-testid="search-status-summary">
-          <p className="text-sm font-medium">
-            Search status: <span className="font-code">{result.status}</span>
-          </p>
+        <div className="mt-6">
+          <SearchResultView
+            result={result}
+            currency={currency}
+            price={price}
+            cost={cost}
+          />
         </div>
       )}
     </div>
