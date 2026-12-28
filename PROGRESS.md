@@ -1,19 +1,22 @@
 # Progress
 
+**Branch:** `build/full`
 **Current stage:** 1 (`stages/STAGE-1-CORE-ENGINE.md`)
 **Next task:** 1.1
 
 ## Stage gates
-- [ ] Stage 1: core engine, approved by user
-- [ ] Stage 2: loss path, approved by user
-- [ ] Stage 3: plain-English rules and agent replay, approved by user
-- [ ] Owner check: user talked to 3 shop owners, at least 2 say the problem is real
-- [ ] Stage 4: leak report, approved by user
-- [ ] Stage 5: benchmark and launch, approved by user
+- [ ] Stage 1: core engine, verified by stage review
+- [ ] Stage 2: loss path, verified by stage review
+- [ ] Stage 3: plain-English rules and agent replay, verified by stage review
+- [ ] Owner check: not done (user talked to 3 shop owners, at least 2 say the problem is real)
+- [ ] Stage 4: leak report, verified by stage review
+- [ ] Stage 5: benchmark and launch, verified by stage review
 
-The owner check does not block Stages 1 to 3. If fewer than 2 owners say the
-problem is real, stop and ask the user before Stage 4. "Would change a rule" is
-a success measure, not a gate.
+Under decision D-31, the agent runs Stages 1 to 5 in order on `build/full` with
+one local commit per task and a stage-end review report. The owner check stays
+marked "not done" and does not block Stage 4. Work that requires external
+accounts, API keys, closed sets, interviews, deployment or video is marked
+`WAITING FOR USER`.
 
 Not in the current plan: `stages/LATER-LIMIT-REPLAY.md`.
 
@@ -23,6 +26,8 @@ Not in the current plan: `stages/LATER-LIMIT-REPLAY.md`.
 
 Do not write owner names or customer data here.
 
+## Stage reports
+
 ## Log
-| Date | Task | Result | Check output |
-|---|---|---|---|
+| Date | Task | Status | Result | Check output |
+|---|---|---|---|---|

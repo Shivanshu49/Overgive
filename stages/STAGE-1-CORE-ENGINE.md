@@ -21,4 +21,6 @@ and find the smallest cause. No product screens, AI, server, database or login.
   *Check:* they pass with at least 500 runs each.
 
 ## Gate
-Show the user the test output and known limits. Stop.
+Run all tests, review the full Stage 1 diff against the documents, fix any
+problems, write a short Stage 1 report (test output and known limits) in
+`PROGRESS.md`, and continue to Stage 2.

@@ -23,7 +23,7 @@ as "Replaced by D-XX".
 | D-16 | Build in this order: core engine, loss path, rules and agents, leak report, benchmark and launch | The pre-launch agent test is now the main product |
 | D-17 | Keep order files in the browser in all stages. Send only agent rule text to the server and the AI provider, from Stage 3. Replaced by D-21 | Protects merchant data and lets AI read agent rules |
 | D-18 | Move limit replay to Later | It is not in the current plan |
-| D-19 | Talk to 3 shop owners before Stage 4. If fewer than 2 say the problem is real, stop and ask the user | Tests if the problem is real and does not block Stages 1 to 3 |
+| D-19 | Talk to 3 shop owners before Stage 4. If fewer than 2 say the problem is real, stop and ask the user. Blocking rule replaced by D-31 | Tests if the problem is real and does not block Stages 1 to 3 |
 | D-20 | Use the Claude API from Stage 3, and host Next.js and its server routes on Vercel. D-11, D-13, D-14 and D-15 do not change | Server routes now start in Stage 3 |
 | D-21 | Let agent rule text, invented replay events and fake shop results go to the server and the Claude API. Never send order files or real customer data | Live replay needs events and shop results |
 | D-22 | Use a small CSV reader in `tests/helpers/` until task 4.1 builds the real importer. Only tests can use it | Stage 1 tests need the CSV fixtures before the importer exists |
@@ -35,3 +35,4 @@ as "Replaced by D-XX".
 | D-28 | Use "the problem is real" as the gate before Stage 4. Use "would change a rule" as a success measure only | Owners give their answer before the leak report exists |
 | D-29 | Add an optional `mustBePaid` field to each rule. If it is absent, it is true for a refund and false for other types | The user can change the refund default for each rule, and the fixtures stay valid |
 | D-30 | Show "Check past orders" on the Start screen only from Stage 4 | The leak report does not exist before Stage 4 |
+| D-31 | Run Stages 1 to 5 continuously on branch `build/full` with one local commit per finished task, stage-end review reports in `PROGRESS.md`, no stopping between tasks/stages, owner check not blocking Stage 4 (replaces D-19 blocking rule), and `WAITING FOR USER` status for work requiring keys, external accounts, closed sets, interviews, deployment or video. Label the sample run "Example run" until a real run is recorded | User requested full continuous build on `build/full` without faking external or live steps |

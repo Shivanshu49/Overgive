@@ -1,7 +1,8 @@
 # Stage 3: plain-English rules and agent replay (approximately 15 hours)
 
-**Start condition:** the user approved Stage 2 and a spending limit for the
-Claude API.
+**Start condition:** Stage 2 gate passed. Make no live Claude API calls without
+a user-provided key and spending limit; use fake responses in tests and mark
+live-key steps `WAITING FOR USER`.
 **Result:** the user pastes agent instructions, confirms the rules, runs the
 Stage 2 search and sees if real AI agents follow the loss path.
 
@@ -41,5 +42,9 @@ the model name in an environment variable.
   *Check:* `npm run check` and `npm run test:e2e` pass.
 
 ## Gate
-Show one clear rule, one unclear rule, one live result, the measured cost and
-the sample run without an AI call. Stop.
+Run all tests (`npm run check` and `npm run test:e2e`), verify one clear rule,
+one unclear rule, fake-provider replay output, cost estimate and the sample run
+without an AI call. Mark live Claude API calls `WAITING FOR USER` until key and
+spending limit exist. Review the full Stage 3 diff against the documents, fix
+any problems, write a short Stage 3 report in `PROGRESS.md`, and continue to
+Stage 4.

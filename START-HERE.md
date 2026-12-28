@@ -1,25 +1,21 @@
 # START HERE (yeh file aapke liye hai, agent ke liye nahi)
 
 ## Kaise chalana hai
-1. Is folder ko VS Code mein kholo.
-2. Terminal mein `git init` chalao, phir apna coding agent kholo.
-3. Neeche wala prompt paste karo.
-4. Agent ek task karega, tests chalayega, diff dikhayega aur ruk jayega.
-5. Diff theek lage to "approved, commit" likho. Phir "next task" likho.
+1. Is folder ko VS Code mein kholo aur branch `build/full` par raho.
+2. Agent `AGENTS.md` ke naye rules (D-31) ke hisaab se Stages 1 se 5 bina ruke
+   complete karta hai aur har task ke baad ek local commit banata hai.
+3. Push, merge, deploy ya `main`/`master` par change sirf aapki approval ke baad
+   hoga.
 
-## Pehla prompt
+## Continue prompt (agar naya session kholo)
 ```text
-Read AGENTS.md completely. Then read PROGRESS.md and the stage file it
-names. Do only the first unchecked task. Run its checks. Update
-PROGRESS.md, show me the diff, and stop. Do not commit.
+Read AGENTS.md, PROGRESS.md and docs/08-DECISIONS.md. Continue building Stages
+1 to 5 on branch build/full from the next unchecked task without stopping
+between tasks or stages. Make one local commit per finished task and never push,
+merge, deploy or change main/master.
 ```
 
-## Har agla task
-```text
-Next task. Follow AGENTS.md. Stop after one task and show the diff.
-```
-
-## Naya chat kholo to
+## Status check prompt
 ```text
 Read AGENTS.md and PROGRESS.md. Tell me the current stage, the last
 finished task and the next task. Do not change any file yet.
@@ -31,12 +27,12 @@ Stop editing. Show the exact error, the root cause, and the smallest fix.
 Do not change a test or a fixture to make it pass.
 ```
 
-## Aapke kaam (agent nahi kar sakta)
-- [ ] Stage 4 se pehle 3 shop owners se baat karo. Stage 1 se 3 iske liye nahi rukenge.
+## Aapke kaam (agent nahi kar sakta — WAITING FOR USER)
+- [ ] 3 shop owners se baat karo (owner check ab Stage 4 ko block nahi karta, par launch ke liye zaroori hai).
 - [ ] Permission lekar ek order file lo. Naam, phone, email aur address hata do.
-- [ ] Stage 2 ka sample ready ho jaye, to owners ko wahi dikhao.
-- [ ] Owner se pucho: "Kya yeh problem aapki shop mein sach mein hoti hai? Kya aap koi rule badloge?"
+- [ ] Stage 2 ka sample owners ko dikhao aur pucho: "Kya yeh problem aapki shop mein sach mein hoti hai? Kya aap koi rule badloge?"
 - [ ] Jawab PROGRESS.md ke "Owner feedback" mein likho.
-- [ ] 3 mein se kam se kam 2 owners bolein ki problem asli hai, tabhi Stage 4 shuru karo. Warna ruko aur plan par dobara socho. "Rule badloge?" ka jawab sirf success measure hai, gate nahi.
-- [ ] Har stage ke baad result dekho. Theek lage to approve karo, tabhi agla stage shuru hoga.
-- [ ] Stage 3 se pehle Claude API ka spending limit tay karo.
+- [ ] Claude API key aur spending limit set karo, phir live extraction, replay aur benchmark chalao.
+- [ ] Upstash Redis, Sentry aur Vercel accounts connect karo.
+- [ ] Kisi doosre insaan se 10 closed benchmark sets likhwao.
+- [ ] Final build review karke deployment approve karo aur 2-minute video record karo.

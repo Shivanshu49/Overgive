@@ -1,8 +1,7 @@
 # Stage 4: leak report (approximately 6 hours)
 
-**Start condition:** the user approved Stage 3 and talked to 3 shop owners. If
-fewer than 2 owners say the problem is real, stop and ask the user before you
-start.
+**Start condition:** Stage 3 gate passed. Under D-31, the owner check stays
+marked "not done" and does not block Stage 4.
 **Result:** a user loads two files and sees where giveaways combined into a
 loss. The files stay in the browser.
 
@@ -24,4 +23,8 @@ loss. The files stay in the browser.
   *Check:* `npm run check` and `npm run test:e2e` pass.
 
 ## Gate
-Show the user the sample report, test output and known limits. Stop.
+Run all tests (`npm run check` and `npm run test:e2e`), verify the sample
+report, keyboard navigation, three screen sizes, reduced motion and zero server
+leakage of order files. Review the full Stage 4 diff against the documents, fix
+any problems, write a short Stage 4 report in `PROGRESS.md`, and continue to
+Stage 5.

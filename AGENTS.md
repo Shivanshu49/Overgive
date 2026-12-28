@@ -16,23 +16,33 @@ write tests. Read `docs/07-SECURITY-AND-LAUNCH.md` before you add a server
 route, a dependency or a deployment.
 
 ## Work loop
-1. Do one unchecked task only.
-2. For engine code, write the failing test first.
-3. Write the smallest code that passes.
-4. Run `npm run check`.
-5. Mark the task in `PROGRESS.md` and add one line to its log.
-6. Show the diff and the check results. Then stop.
+1. Work on branch `build/full` across Stages 1 to 5 in order. Do not build
+   `stages/LATER-LIMIT-REPLAY.md`.
+2. For each task: write failing tests first for engine code, write the smallest
+   code that passes, run the task check and `npm run check`, update
+   `PROGRESS.md`, create one local commit on `build/full`, and continue.
+3. At each stage end: run all tests, review the full stage diff against the
+   documents, fix problems, write a short stage report in `PROGRESS.md`, and
+   continue without waiting.
+4. If stuck on a task: find the root cause. After 3 different failed fixes,
+   mark the task `BLOCKED` with the exact error and continue only with tasks
+   that do not depend on it.
+5. For work that requires user accounts, keys, external sets, interviews,
+   deployment or video recording: build everything around it without faking
+   results, mark it `WAITING FOR USER`, and continue.
+6. Stop early only if all remaining work is blocked, or if the next step can
+   delete data, expose a secret or cost unapproved money.
 
 ## Hard rules
-- Do not commit, push, merge or deploy without the user's explicit approval.
-- Do not start the next stage until the user approves the current gate.
-- Do not start Stage 4 until the user has talked to 3 shop owners. If fewer
-  than 2 say the problem is real, stop and ask the user. This does not block
-  Stages 1 to 3.
+- Commit locally on `build/full` (one commit per finished task). Never push,
+  merge, deploy, publish or change `main` or `master`.
+- Do not wait between tasks or stages during the `build/full` run.
+- The owner check does not block Stage 4. Keep it marked "not done" until the
+  user completes the interviews.
 - Do not build `stages/LATER-LIMIT-REPLAY.md`. It is not in the current plan.
-- Do not add features that the current stage does not name.
-- Do not edit a fixture or weaken a test to make it pass. If a fixture looks
-  wrong, show the calculation and ask.
+- Do not add features outside Stages 1 to 5.
+- Do not edit a fixture or weaken or skip a test to make it pass. If a fixture
+  looks wrong, show the calculation and ask.
 - Money is an integer in minor units (paise, cents). Never use a decimal
   number for money after parsing.
 - Engine code is pure. It has no UI, network, clock, random or AI calls.
@@ -41,12 +51,15 @@ route, a dependency or a deployment.
 - Never log, store or send the contents of a merchant's file.
 - Never say "safe" or "no leaks possible". Report the limit of the check.
 - Never write that Crossfire is the first or only tool of its kind.
-- Never state a benchmark result that was not measured in this repo.
+- Never state a benchmark result, live replay result or owner feedback that was
+  not measured in this repo. Label the sample run "Example run" until a real
+  run is recorded.
 
 ## If the documents conflict
 Use this order: fixtures, `04-ENGINE-RULES.md`, `03-DATA-FORMAT.md`, stage
 file, other documents. Tell the user about the conflict.
 
 ## If something is not specified
-Choose the simplest option and add it to `docs/08-DECISIONS.md`. Ask first if
-the choice changes money results, privacy, cost or scope.
+Choose the simplest cautious option, add it to `docs/08-DECISIONS.md` and list
+it in the final report. Stop and ask only if the choice can delete data, expose
+a secret or cost unapproved money.

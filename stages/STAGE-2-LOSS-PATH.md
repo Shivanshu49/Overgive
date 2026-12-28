@@ -1,6 +1,6 @@
 # Stage 2: loss path (approximately 12 hours)
 
-**Start condition:** the user approved Stage 1.
+**Start condition:** Stage 1 gate passed.
 **Result:** the user enters rules in a form and sees how they can combine into
 a loss before launch.
 
@@ -28,6 +28,7 @@ a loss before launch.
   *Check:* `npm run check` and `npm run test:e2e` pass.
 
 ## Gate
-Show a leak, a no-leak result and a stopped search. The no-leak text must
-include the step limit. Also show the sample agents and the shared limit
-result. Stop.
+Run all tests (`npm run check` and `npm run test:e2e`), verify a leak, a
+no-leak result (with step limit), a stopped search, sample agents and shared
+limit. Review the full Stage 2 diff against the documents, fix any problems,
+write a short Stage 2 report in `PROGRESS.md`, and continue to Stage 3.

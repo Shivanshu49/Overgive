@@ -1,6 +1,8 @@
 # Stage 5: benchmark and launch (approximately 12 hours)
 
-**Start condition:** the user approved Stage 4.
+**Start condition:** Stage 4 gate passed. Mark external items (10 closed sets,
+live AI runs, Upstash/Sentry/Vercel accounts, deployment, video recording) as
+`WAITING FOR USER` without faking results.
 **Result:** a public demo and results that another person can repeat.
 
 ## Benchmark
@@ -36,4 +38,8 @@ again. If you fix code because of the closed set, it is no longer closed.
   path, agent replay, shared limit, results and limits. The user records it.
 
 ## Gate
-Give the user the link, benchmark results and known limits. Stop.
+Run all checks from a clean install (`npm ci`, `npm run check`, `npm run
+test:e2e`). Review the full Stage 5 diff against the documents, fix any
+problems, write a short Stage 5 report in `PROGRESS.md`, and present the final
+build summary with tasks by status (`DONE`, `BLOCKED`, `WAITING FOR USER`),
+decisions, known limits and next steps in order.
