@@ -30,7 +30,7 @@ the model name in an environment variable.
   network access and no real payment key.
 - [x] **3.8 Live replay.** Give each agent its original instructions. Create the
   events from the loss path. Do not tell agents to cause a loss.
-- [ ] **3.9 Honest result.** Run 10 times by default. Show "leak occurred in X
+- [x] **3.9 Honest result.** Run 10 times by default. Show "leak occurred in X
   of 10 runs", including 0. Show the estimated cost before the run.
 - [ ] **3.10 Recorded replay.** Save tool calls from one fictional run for the
   demo. Label it "Recorded run". Do not present it as live.

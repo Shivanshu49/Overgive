@@ -13,6 +13,7 @@ import {
   type SearchWorkerHandle,
   runSearchInWorker,
 } from "@/workers/search-client";
+import { AgentReplayPanel } from "./AgentReplayPanel";
 import { InstructionsConfirmationPanel } from "./InstructionsConfirmationPanel";
 import { ReadingsComparisonPanel } from "./ReadingsComparisonPanel";
 import {
@@ -277,6 +278,14 @@ export function AgentTestWorkspace({
             maxSteps={maxSteps}
             events={events}
             rules={rules}
+          />
+          <AgentReplayPanel
+            currency={currency}
+            price={price}
+            cost={cost}
+            floor={floor}
+            instructions={instructions}
+            targetPath={result.shortest}
           />
         </div>
       )}

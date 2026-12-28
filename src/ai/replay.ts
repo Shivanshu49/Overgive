@@ -116,36 +116,10 @@ export function buildNeutralEventMessage(params: {
   ].join("\n");
 }
 
-/**
- * Conservative pre-run cost estimate in USD cents (integer) based on run count and step count.
- * Uses approximate Claude Sonnet token pricing (~$3/MTok input, ~$15/MTok output).
- */
-export function estimateReplayCost(params: {
-  instructionChars: number;
-  stepCount: number;
-  runs: number;
-}): {
-  estimatedInputTokens: number;
-  estimatedOutputTokens: number;
-  estimatedUsdRange: string;
-} {
-  const tokensPerTurnIn = Math.ceil(params.instructionChars / 4) + 380;
-  const tokensPerTurnOut = 140;
-  const totalTurns = params.stepCount * params.runs;
-  const estimatedInputTokens = tokensPerTurnIn * totalTurns;
-  const estimatedOutputTokens = tokensPerTurnOut * totalTurns;
-
-  const lowUsd =
-    (estimatedInputTokens / 1_000_000) * 3 +
-    (estimatedOutputTokens / 1_000_000) * 15;
-  const highUsd = lowUsd * 1.5;
-
-  return {
-    estimatedInputTokens,
-    estimatedOutputTokens,
-    estimatedUsdRange: `$${lowUsd.toFixed(3)} to $${highUsd.toFixed(3)}`,
-  };
-}
+export {
+  type ReplayCostEstimate,
+  estimateReplayCost,
+} from "@/features/agent-test/replay-cost";
 
 export function createClaudeReplayProvider(): ReplayProvider {
   return {
