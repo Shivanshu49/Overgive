@@ -26,7 +26,7 @@ the model name in an environment variable.
   proof.
 
 ## Part B: replay agents
-- [ ] **3.7 Fake shop.** Build an in-memory shop with giveaway tools. It has no
+- [x] **3.7 Fake shop.** Build an in-memory shop with giveaway tools. It has no
   network access and no real payment key.
 - [ ] **3.8 Live replay.** Give each agent its original instructions. Create the
   events from the loss path. Do not tell agents to cause a loss.

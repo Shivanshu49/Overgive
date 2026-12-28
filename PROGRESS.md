@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 3 (`stages/STAGE-3-RULES-AND-AGENTS.md`)
-**Next task:** 3.7
+**Next task:** 3.8
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -60,3 +60,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 3.4 | DONE | Instructions paste, side-by-side quote confirmation, edit/remove, unparsed text, search gate | `npm run check` passed (70 tests) |
 | 2026-12-29 | 3.5 | DONE | Multi-reading evaluation engine (`src/engine/readings.ts`) + UI comparison panel | `npm run check` passed (73 tests) |
 | 2026-12-29 | 3.6 | DONE | 20 hand-labeled instruction cases (`benchmark/extraction-test-set.json`) + field scorer (`src/ai/extraction-eval.ts`); live Claude eval run WAITING FOR USER | `npm run check` passed (75 tests) |
+| 2026-12-29 | 3.7 | DONE | Pure in-memory `FakeShop` with Zod-validated giveaway tools and engine-backed evaluation (`src/ai/fake-shop.ts`) | `npm run check` passed (77 tests) |
