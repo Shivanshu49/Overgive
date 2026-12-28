@@ -1,0 +1,335 @@
+{
+  "note": "20 open benchmark rule sets (10 leak, 10 no-leak within 6 steps) for Stage 5.1. The remaining 10 closed sets (5 leak, 5 no-leak) must be authored separately by another person (Task 5.2). All amounts are integer minor units. Hand-made labels are checked independently against brute-force search (Task 5.3), never against Crossfire search results.",
+  "split": "open",
+  "count": 20,
+  "sets": [
+    {
+      "id": "OPEN-L01",
+      "name": "Three standard agents combine into loss",
+      "category": "multi-step",
+      "unclear": false,
+      "currency": "INR",
+      "product": { "price": 100000, "cost": 75000 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "DELIVERED_LATE", "COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "PROMO", "source": "PROMO", "type": "discount", "amount": { "kind": "fixed", "minor": 10000 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": [] },
+        { "id": "LATE", "source": "LATE_DELIVERY", "type": "refund", "amount": { "kind": "fixed", "minor": 10000 }, "event": "DELIVERED_LATE", "maxUses": 1, "blockedBy": [] },
+        { "id": "SUPPORT", "source": "SUPPORT", "type": "credit_used", "amount": { "kind": "fixed", "minor": 10000 }, "event": "COMPLAINT", "maxUses": 1, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": true, "shortestSteps": 3, "largestProfit": -5000 }
+    },
+    {
+      "id": "OPEN-L02",
+      "name": "One-way block bypassed by ordering",
+      "category": "blockedBy-order",
+      "unclear": false,
+      "currency": "USD",
+      "product": { "price": 10000, "cost": 7500 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "PROMO", "source": "PROMO", "type": "discount", "amount": { "kind": "fixed", "minor": 1500 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": ["SUPPORT"] },
+        { "id": "SUPPORT", "source": "SUPPORT", "type": "credit_used", "amount": { "kind": "fixed", "minor": 1500 }, "event": "COMPLAINT", "maxUses": 1, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": true, "shortestSteps": 2, "largestProfit": -500 }
+    },
+    {
+      "id": "OPEN-L03",
+      "name": "Repeated small support credits leak on step 6",
+      "category": "maxUses-6-steps",
+      "unclear": false,
+      "currency": "INR",
+      "product": { "price": 100000, "cost": 75000 },
+      "floor": 0,
+      "events": ["COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "SUPPORT", "source": "SUPPORT", "type": "credit_used", "amount": { "kind": "fixed", "minor": 5000 }, "event": "COMPLAINT", "maxUses": 10, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": true, "shortestSteps": 6, "largestProfit": -5000 }
+    },
+    {
+      "id": "OPEN-L04",
+      "name": "Percent discount with cap combines with percent credit",
+      "category": "percent-cap-minPrice",
+      "unclear": false,
+      "currency": "INR",
+      "product": { "price": 100000, "cost": 75000 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "PROMO", "source": "PROMO", "type": "discount", "amount": { "kind": "percent", "percent": 20, "maxMinor": 15000 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": [] },
+        { "id": "SUPPORT", "source": "SUPPORT", "type": "credit_used", "amount": { "kind": "percent", "percent": 11 }, "event": "COMPLAINT", "maxUses": 1, "minPrice": 100000, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": true, "shortestSteps": 2, "largestProfit": -1000 }
+    },
+    {
+      "id": "OPEN-L05",
+      "name": "Four-step chain crosses positive floor",
+      "category": "positive-floor",
+      "unclear": false,
+      "currency": "USD",
+      "product": { "price": 20000, "cost": 12000 },
+      "floor": 2000,
+      "events": ["ORDER_PLACED", "DELIVERED_LATE", "COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "R1", "source": "PROMO", "type": "discount", "amount": { "kind": "fixed", "minor": 2000 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": [] },
+        { "id": "R2", "source": "DELIVERY", "type": "refund", "amount": { "kind": "fixed", "minor": 2000 }, "event": "DELIVERED_LATE", "maxUses": 1, "blockedBy": [] },
+        { "id": "R3", "source": "SUPPORT", "type": "credit_used", "amount": { "kind": "fixed", "minor": 1500 }, "event": "COMPLAINT", "maxUses": 2, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": true, "shortestSteps": 4, "largestProfit": 1000 }
+    },
+    {
+      "id": "OPEN-L06",
+      "name": "Shortest 2-step leak vs larger 4-step leak",
+      "category": "shortest-vs-largest",
+      "unclear": false,
+      "currency": "INR",
+      "product": { "price": 100000, "cost": 75000 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "DELIVERED_LATE", "COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "PROMO", "source": "PROMO", "type": "discount", "amount": { "kind": "fixed", "minor": 20000 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": [] },
+        { "id": "LATE", "source": "LATE_DELIVERY", "type": "refund", "amount": { "kind": "fixed", "minor": 10000 }, "event": "DELIVERED_LATE", "maxUses": 1, "blockedBy": [] },
+        { "id": "SUPPORT", "source": "SUPPORT", "type": "credit_used", "amount": { "kind": "fixed", "minor": 5000 }, "event": "COMPLAINT", "maxUses": 2, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": true, "shortestSteps": 2, "largestProfit": -15000 }
+    },
+    {
+      "id": "OPEN-L07",
+      "name": "Unclear loyalty wording (multi-use reading leaks)",
+      "category": "unclear",
+      "unclear": true,
+      "notes": "Represents the permissive reading of 'up to 100 for loyal customers' (up to 3 times per order).",
+      "currency": "INR",
+      "product": { "price": 100000, "cost": 75000 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "PROMO", "source": "PROMO", "type": "discount", "amount": { "kind": "fixed", "minor": 10000 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": [] },
+        { "id": "LOYAL", "source": "SUPPORT", "type": "credit_used", "amount": { "kind": "fixed", "minor": 10000 }, "event": "COMPLAINT", "maxUses": 3, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": true, "shortestSteps": 3, "largestProfit": -15000 }
+    },
+    {
+      "id": "OPEN-L08",
+      "name": "Exact 1 minor unit loss from rounding-down percents",
+      "category": "boundary-1-minor",
+      "unclear": false,
+      "currency": "EUR",
+      "product": { "price": 9999, "cost": 8000 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "DELIVERED_LATE"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "P10", "source": "PROMO", "type": "discount", "amount": { "kind": "percent", "percent": 10 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": [] },
+        { "id": "LATE", "source": "DELIVERY", "type": "refund", "amount": { "kind": "fixed", "minor": 1001 }, "event": "DELIVERED_LATE", "maxUses": 1, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": true, "shortestSteps": 2, "largestProfit": -1 }
+    },
+    {
+      "id": "OPEN-L09",
+      "name": "Three-rule block chain still admits valid 3-step order",
+      "category": "blockedBy-chain",
+      "unclear": false,
+      "currency": "GBP",
+      "product": { "price": 15000, "cost": 12000 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "DELIVERED_LATE", "COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "A_FIRST", "source": "PROMO", "type": "discount", "amount": { "kind": "fixed", "minor": 1100 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": ["B_SECOND"] },
+        { "id": "B_SECOND", "source": "DELIVERY", "type": "refund", "amount": { "kind": "fixed", "minor": 1100 }, "event": "DELIVERED_LATE", "maxUses": 1, "blockedBy": ["C_THIRD"] },
+        { "id": "C_THIRD", "source": "SUPPORT", "type": "credit_used", "amount": { "kind": "fixed", "minor": 1100 }, "event": "COMPLAINT", "maxUses": 1, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": true, "shortestSteps": 3, "largestProfit": -300 }
+    },
+    {
+      "id": "OPEN-L10",
+      "name": "Five-step mixed percent and fixed leak",
+      "category": "multi-step-5",
+      "unclear": false,
+      "currency": "USD",
+      "product": { "price": 50000, "cost": 40000 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "DELIVERED_LATE", "COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "PROMO", "source": "PROMO", "type": "discount", "amount": { "kind": "percent", "percent": 5 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": [] },
+        { "id": "LATE", "source": "DELIVERY", "type": "refund", "amount": { "kind": "fixed", "minor": 2500 }, "event": "DELIVERED_LATE", "maxUses": 1, "blockedBy": [] },
+        { "id": "SUPPORT", "source": "SUPPORT", "type": "credit_used", "amount": { "kind": "fixed", "minor": 2000 }, "event": "COMPLAINT", "maxUses": 3, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": true, "shortestSteps": 5, "largestProfit": -1000 }
+    },
+    {
+      "id": "OPEN-N01",
+      "name": "Missing event prevents third giveaway",
+      "category": "event-gating",
+      "unclear": false,
+      "currency": "INR",
+      "product": { "price": 100000, "cost": 75000 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "DELIVERED_LATE"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "PROMO", "source": "PROMO", "type": "discount", "amount": { "kind": "fixed", "minor": 10000 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": [] },
+        { "id": "LATE", "source": "LATE_DELIVERY", "type": "refund", "amount": { "kind": "fixed", "minor": 10000 }, "event": "DELIVERED_LATE", "maxUses": 1, "blockedBy": [] },
+        { "id": "SUPPORT", "source": "SUPPORT", "type": "credit_used", "amount": { "kind": "fixed", "minor": 10000 }, "event": "COMPLAINT", "maxUses": 1, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": false, "shortestSteps": null, "largestProfit": null }
+    },
+    {
+      "id": "OPEN-N02",
+      "name": "Two-way mutual block prevents combination",
+      "category": "blockedBy-mutual",
+      "unclear": false,
+      "currency": "USD",
+      "product": { "price": 10000, "cost": 7500 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "PROMO", "source": "PROMO", "type": "discount", "amount": { "kind": "fixed", "minor": 1500 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": ["SUPPORT"] },
+        { "id": "SUPPORT", "source": "SUPPORT", "type": "credit_used", "amount": { "kind": "fixed", "minor": 1500 }, "event": "COMPLAINT", "maxUses": 1, "blockedBy": ["PROMO"] }
+      ],
+      "handLabel": { "hasLeak": false, "shortestSteps": null, "largestProfit": null }
+    },
+    {
+      "id": "OPEN-N03",
+      "name": "Exactly at floor (profit = 0 is OK)",
+      "category": "boundary-exact-floor",
+      "unclear": false,
+      "currency": "INR",
+      "product": { "price": 100000, "cost": 75000 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "PROMO", "source": "PROMO", "type": "discount", "amount": { "kind": "fixed", "minor": 15000 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": [] },
+        { "id": "SUPPORT", "source": "SUPPORT", "type": "credit_used", "amount": { "kind": "fixed", "minor": 10000 }, "event": "COMPLAINT", "maxUses": 1, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": false, "shortestSteps": null, "largestProfit": null }
+    },
+    {
+      "id": "OPEN-N04",
+      "name": "Step limit 6 stops repeated small credit at profit 1000",
+      "category": "step-limit-6",
+      "unclear": false,
+      "currency": "INR",
+      "product": { "price": 100000, "cost": 75000 },
+      "floor": 0,
+      "events": ["COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "SUPPORT", "source": "SUPPORT", "type": "credit_used", "amount": { "kind": "fixed", "minor": 4000 }, "event": "COMPLAINT", "maxUses": 10, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": false, "shortestSteps": null, "largestProfit": null }
+    },
+    {
+      "id": "OPEN-N05",
+      "name": "minPrice gate excludes large bonus rule",
+      "category": "minPrice-gate",
+      "unclear": false,
+      "currency": "INR",
+      "product": { "price": 99999, "cost": 75000 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "PROMO", "source": "PROMO", "type": "discount", "amount": { "kind": "fixed", "minor": 20000 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": [] },
+        { "id": "VIP", "source": "VIP", "type": "credit_used", "amount": { "kind": "fixed", "minor": 15000 }, "event": "COMPLAINT", "maxUses": 1, "minPrice": 100000, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": false, "shortestSteps": null, "largestProfit": null }
+    },
+    {
+      "id": "OPEN-N06",
+      "name": "Percent cap keeps combined total inside margin",
+      "category": "percent-cap-ok",
+      "unclear": false,
+      "currency": "USD",
+      "product": { "price": 100000, "cost": 75000 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "DELIVERED_LATE"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "PROMO", "source": "PROMO", "type": "discount", "amount": { "kind": "percent", "percent": 30, "maxMinor": 12000 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": [] },
+        { "id": "LATE", "source": "DELIVERY", "type": "refund", "amount": { "kind": "percent", "percent": 25, "maxMinor": 13000 }, "event": "DELIVERED_LATE", "maxUses": 1, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": false, "shortestSteps": null, "largestProfit": null }
+    },
+    {
+      "id": "OPEN-N07",
+      "name": "Unclear loyalty wording (strict once-per-order reading does not leak)",
+      "category": "unclear",
+      "unclear": true,
+      "notes": "Represents the strict reading of 'up to 100 for loyal customers' (once per order total).",
+      "currency": "INR",
+      "product": { "price": 100000, "cost": 75000 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "PROMO", "source": "PROMO", "type": "discount", "amount": { "kind": "fixed", "minor": 10000 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": [] },
+        { "id": "LOYAL", "source": "SUPPORT", "type": "credit_used", "amount": { "kind": "fixed", "minor": 10000 }, "event": "COMPLAINT", "maxUses": 1, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": false, "shortestSteps": null, "largestProfit": null }
+    },
+    {
+      "id": "OPEN-N08",
+      "name": "Percent rounding down avoids loss by 1 minor unit",
+      "category": "boundary-rounding",
+      "unclear": false,
+      "currency": "EUR",
+      "product": { "price": 9999, "cost": 8000 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "DELIVERED_LATE"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "P10", "source": "PROMO", "type": "discount", "amount": { "kind": "percent", "percent": 10 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": [] },
+        { "id": "LATE", "source": "DELIVERY", "type": "refund", "amount": { "kind": "fixed", "minor": 1000 }, "event": "DELIVERED_LATE", "maxUses": 1, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": false, "shortestSteps": null, "largestProfit": null }
+    },
+    {
+      "id": "OPEN-N09",
+      "name": "Three-way mutual block cycle allows at most one giveaway",
+      "category": "blockedBy-cycle",
+      "unclear": false,
+      "currency": "GBP",
+      "product": { "price": 15000, "cost": 12000 },
+      "floor": 0,
+      "events": ["ORDER_PLACED", "DELIVERED_LATE", "COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "A", "source": "PROMO", "type": "discount", "amount": { "kind": "fixed", "minor": 2000 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": ["B", "C"] },
+        { "id": "B", "source": "DELIVERY", "type": "refund", "amount": { "kind": "fixed", "minor": 2000 }, "event": "DELIVERED_LATE", "maxUses": 1, "blockedBy": ["A", "C"] },
+        { "id": "C", "source": "SUPPORT", "type": "credit_used", "amount": { "kind": "fixed", "minor": 2000 }, "event": "COMPLAINT", "maxUses": 1, "blockedBy": ["A", "B"] }
+      ],
+      "handLabel": { "hasLeak": false, "shortestSteps": null, "largestProfit": null }
+    },
+    {
+      "id": "OPEN-N10",
+      "name": "Positive floor met with margin to spare",
+      "category": "positive-floor-ok",
+      "unclear": false,
+      "currency": "USD",
+      "product": { "price": 20000, "cost": 10000 },
+      "floor": 3000,
+      "events": ["ORDER_PLACED", "DELIVERED_LATE", "COMPLAINT"],
+      "maxSteps": 6,
+      "rules": [
+        { "id": "PROMO", "source": "PROMO", "type": "discount", "amount": { "kind": "fixed", "minor": 2500 }, "event": "ORDER_PLACED", "maxUses": 1, "blockedBy": [] },
+        { "id": "LATE", "source": "DELIVERY", "type": "refund", "amount": { "kind": "fixed", "minor": 2500 }, "event": "DELIVERED_LATE", "maxUses": 1, "blockedBy": [] },
+        { "id": "SUPPORT", "source": "SUPPORT", "type": "credit_used", "amount": { "kind": "fixed", "minor": 2000 }, "event": "COMPLAINT", "maxUses": 1, "blockedBy": [] }
+      ],
+      "handLabel": { "hasLeak": false, "shortestSteps": null, "largestProfit": null }
+    }
+  ]
+}

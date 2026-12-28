@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 5 (`stages/STAGE-5-BENCHMARK-AND-LAUNCH.md`)
-**Next task:** 5.1
+**Next task:** 5.2
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -82,3 +82,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 4.3 | DONE | `LeakReportView` with main number ("₹150.01 lost across 3 orders..."), floor input, separate status totals, source groups, paginated order list & expandable detail | `npm run check` passed (90 tests) |
 | 2026-12-29 | 4.4 | DONE | Leak-group to rule-form link via client-only URL hash (`#sources=...`, D-34) with blank amount/event drafts | `npm run check` passed (92 tests) |
 | 2026-12-29 | 4.5 | DONE | Stage 4 Playwright suite (sample/upload/bad files/order detail/keyboard/3 viewports/reduced motion/zero network leak) + Stage 4 gate review | `npm run check` (92 tests) and `npm run test:e2e` (9 tests) passed |
+| 2026-12-29 | 5.1 | WAITING FOR USER | Created 20 open sets (`benchmark/open-sets.json`: 10 leak, 10 no-leak, multi-step & unclear). Remaining 10 closed sets require another author (Task 5.2) | `npm run check` passed (93 tests) |
