@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 2 (`stages/STAGE-2-LOSS-PATH.md`)
-**Next task:** 2.7
+**Next task:** 2.8
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -46,3 +46,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 2.4 | DONE | Search Web Worker, typed protocol, progress reporting and hard cancel (`src/workers/search*`) | `npm run check` passed (48 tests) |
 | 2026-12-29 | 2.5 | DONE | Design tokens, rule form (add/edit/delete, events, product limits) and `/agent-test` workspace | `npm run check` passed (51 tests) |
 | 2026-12-29 | 2.6 | DONE | Step-by-step shortest/largest search result view with honest limits and D-24 profit copy | `npm run check` passed (54 tests) |
+| 2026-12-29 | 2.7 | DONE | Shared limit engine (`src/engine/shared-limit.ts`) + UI panel with normal and custom examples | `npm run check` passed (59 tests, Task 2.7 check verified) |

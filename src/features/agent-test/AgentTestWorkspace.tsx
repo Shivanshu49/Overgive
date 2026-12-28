@@ -15,6 +15,7 @@ import {
 import { RuleForm } from "./RuleForm";
 import { SAMPLE_AGENT_SCENARIO } from "./sample-data";
 import { SearchResultView } from "./SearchResultView";
+import { SharedLimitPanel } from "./SharedLimitPanel";
 
 export interface AgentTestWorkspaceProps {
   autoRunOnMount?: boolean;
@@ -192,12 +193,21 @@ export function AgentTestWorkspace({
       )}
 
       {result && (
-        <div className="mt-6">
+        <div className="mt-6 space-y-6">
           <SearchResultView
             result={result}
             currency={currency}
             price={price}
             cost={cost}
+          />
+          <SharedLimitPanel
+            currency={currency}
+            price={price}
+            cost={cost}
+            floor={floor}
+            maxSteps={maxSteps}
+            events={events}
+            rules={rules}
           />
         </div>
       )}

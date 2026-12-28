@@ -14,7 +14,7 @@ a loss before launch.
   Start with a working example.
 - [x] **2.6 Result.** Show the shortest and largest leak as a sequence of steps
   with the profit after each step.
-- [ ] **2.7 Shared limit.** Build the shared limit rules in
+- [x] **2.7 Shared limit.** Build the shared limit rules in
   `docs/04-ENGINE-RULES.md`. Put the code in `src/engine/shared-limit.ts`.
   Suggest the budget, search again and show its effect on the normal examples.
   *Check:* price 1000, cost 750, floor 0, promo 100, late refund 100 and credit
