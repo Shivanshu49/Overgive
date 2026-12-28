@@ -15,7 +15,7 @@ the model name in an environment variable.
 - [x] **3.2 Server route.** Follow `docs/07-SECURITY-AND-LAUNCH.md`.
   *Check:* input limit, timeout, bad output and rate limit have tests.
 - [x] **3.3 Quote check.** Reject a rule if its quote is not in the source text.
-- [ ] **3.4 Confirmation screen.** Show each quote beside its rule. The user
+- [x] **3.4 Confirmation screen.** Show each quote beside its rule. The user
   must confirm, edit or remove each rule. Show all unparsed text.
   *Check:* the search cannot run with an unconfirmed rule.
 - [ ] **3.5 Two readings.** For an unclear rule, search with each reading. Say

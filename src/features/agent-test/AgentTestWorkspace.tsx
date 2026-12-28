@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { RejectedExtractedRule } from "@/ai/quote-check";
 import type { Currency } from "@/engine/money";
 import type { GiveawayRule } from "@/engine/rules";
 import {
@@ -12,6 +13,12 @@ import {
   type SearchWorkerHandle,
   runSearchInWorker,
 } from "@/workers/search-client";
+import { InstructionsConfirmationPanel } from "./InstructionsConfirmationPanel";
+import {
+  type ReviewableRule,
+  canRunSearchWithReviews,
+  countUnconfirmedRules,
+} from "./review-state";
 import { RuleForm } from "./RuleForm";
 import { SAMPLE_AGENT_SCENARIO } from "./sample-data";
 import { SearchResultView } from "./SearchResultView";
@@ -31,6 +38,11 @@ export function AgentTestWorkspace({
   const [maxSteps, setMaxSteps] = useState<number>(SAMPLE_AGENT_SCENARIO.maxSteps);
   const [events, setEvents] = useState<string[]>([...SAMPLE_AGENT_SCENARIO.events]);
   const [rules, setRules] = useState<GiveawayRule[]>([...SAMPLE_AGENT_SCENARIO.rules]);
+
+  const [instructions, setInstructions] = useState("");
+  const [reviewItems, setReviewItems] = useState<ReviewableRule[]>([]);
+  const [unparsed, setUnparsed] = useState<string[]>([]);
+  const [rejectedRules, setRejectedRules] = useState<RejectedExtractedRule[]>([]);
 
   const [isSearching, setIsSearching] = useState(false);
   const [progress, setProgress] = useState<SearchProgress | null>(null);
@@ -131,6 +143,33 @@ export function AgentTestWorkspace({
         </p>
       </header>
 
+      <div className="mb-6">
+        <InstructionsConfirmationPanel
+          currency={currency}
+          instructions={instructions}
+          onInstructionsChange={setInstructions}
+          reviewItems={reviewItems}
+          onReviewItemsChange={(nextItems) => {
+            setReviewItems(nextItems);
+            if (countUnconfirmedRules(nextItems) > 0) {
+              setResult(null);
+            }
+          }}
+          unparsed={unparsed}
+          onUnparsedChange={setUnparsed}
+          rejectedRules={rejectedRules}
+          onRejectedRulesChange={setRejectedRules}
+          onApplyConfirmedRules={(confirmedRules) => {
+            setRules(confirmedRules);
+            const nextEvents = Array.from(
+              new Set([...events, ...confirmedRules.map((r) => r.event)]),
+            );
+            setEvents(nextEvents);
+            setResult(null);
+          }}
+        />
+      </div>
+
       <RuleForm
         currency={currency}
         price={price}
@@ -139,6 +178,12 @@ export function AgentTestWorkspace({
         maxSteps={maxSteps}
         events={events}
         rules={rules}
+        canRunSearch={canRunSearchWithReviews(reviewItems)}
+        searchDisabledReason={
+          canRunSearchWithReviews(reviewItems)
+            ? null
+            : `Confirm, edit or remove the ${countUnconfirmedRules(reviewItems)} unconfirmed extracted rule(s) before running the search.`
+        }
         onProductChange={(next) => {
           setCurrency(next.currency);
           setPrice(next.price);
