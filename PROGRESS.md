@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 3 (`stages/STAGE-3-RULES-AND-AGENTS.md`)
-**Next task:** 3.10
+**Next task:** 3.11
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -63,3 +63,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 3.7 | DONE | Pure in-memory `FakeShop` with Zod-validated giveaway tools and engine-backed evaluation (`src/ai/fake-shop.ts`) | `npm run check` passed (77 tests) |
 | 2026-12-29 | 3.8 | DONE | Neutral-prompt agent replay runner + `/api/replay-agents` route (live Claude runs WAITING FOR USER) | `npm run check` passed (80 tests) |
 | 2026-12-29 | 3.9 | DONE | `AgentReplayPanel` with 10-run default, "leak occurred in X of 10 runs" (incl. 0), pre-run cost estimate, privacy disclosure | `npm run check` passed (80 tests) |
+| 2026-12-29 | 3.10 | DONE | Fictional recorded tool calls labeled "Recorded run — Example run (not live)" verified against `FakeShop` | `npm run check` passed (81 tests) |
