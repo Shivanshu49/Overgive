@@ -1,23 +1,225 @@
 @import "tailwindcss";
 
+/* Direction: Utilitarian financial audit ledger — calm paper surface, crisp hairline rules, single deep-teal accent, tabular numerals. Self-critique: keep chrome minimal so numbers and step paths carry visual weight. */
+
 :root {
-  --bg: #fafafa;
-  --fg: #141414;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --surface-page: #f8f8f6;
+  --surface-panel: #ffffff;
+  --surface-subtle: #f1f2ef;
+  --ink-primary: #14171a;
+  --ink-secondary: #4a525d;
+  --ink-muted: #5c6570;
+  --border-subtle: #dce0e4;
+  --border-strong: #b9c1ca;
+
+  --accent: #0f5c5c;
+  --accent-hover: #0b4747;
+  --accent-soft: #e6f2f2;
+  --accent-ink: #ffffff;
+
+  --status-loss-bg: #fdf0ef;
+  --status-loss-border: #e5b3af;
+  --status-loss-ink: #991b1b;
+
+  --status-warn-bg: #fef7e6;
+  --status-warn-border: #e7c986;
+  --status-warn-ink: #854d0e;
+
+  --status-ok-bg: #eef8f1;
+  --status-ok-border: #a9d9b7;
+  --status-ok-ink: #166534;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --dur-fast: 150ms;
+  --dur-base: 240ms;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1115;
-    --fg: #f2f4f7;
+    --surface-page: #0f1215;
+    --surface-panel: #161a1f;
+    --surface-subtle: #1e232a;
+    --ink-primary: #f1f4f7;
+    --ink-secondary: #b2bcc7;
+    --ink-muted: #98a4b2;
+    --border-subtle: #2a313a;
+    --border-strong: #3e4855;
+
+    --accent: #38a8a8;
+    --accent-hover: #4ec0c0;
+    --accent-soft: #132d2f;
+    --accent-ink: #07191a;
+
+    --status-loss-bg: #2b1416;
+    --status-loss-border: #6e2b31;
+    --status-loss-ink: #fca5a5;
+
+    --status-warn-bg: #2b210e;
+    --status-warn-border: #72541c;
+    --status-warn-ink: #fcd37b;
+
+    --status-ok-bg: #11261a;
+    --status-ok-border: #26603e;
+    --status-ok-ink: #86efac;
   }
 }
 
 html,
 body {
   overflow-x: clip;
-  background-color: var(--bg);
-  color: var(--fg);
+  background-color: var(--surface-page);
+  color: var(--ink-primary);
   font-family: var(--font-sans);
+  line-height: 1.55;
+}
+
+h1,
+h2,
+h3 {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.tabular-money {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.font-code {
+  font-family: var(--font-mono);
+}
+
+/* Interactive controls: >= 44px touch targets, instant focus-visible, tactile press, hover only on hover-capable devices */
+.cf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.625rem 1.125rem;
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.cf-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.cf-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.cf-btn-primary {
+  background-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.cf-btn-secondary {
+  background-color: var(--surface-panel);
+  color: var(--ink-primary);
+  border-color: var(--border-strong);
+}
+
+.cf-btn-ghost {
+  background-color: transparent;
+  color: var(--ink-secondary);
+  border-color: transparent;
+}
+
+.cf-btn-danger {
+  background-color: var(--status-loss-bg);
+  color: var(--status-loss-ink);
+  border-color: var(--status-loss-border);
+}
+
+@media (hover: hover) {
+  .cf-btn-primary:hover:not(:disabled) {
+    background-color: var(--accent-hover);
+  }
+  .cf-btn-secondary:hover:not(:disabled) {
+    background-color: var(--surface-subtle);
+  }
+  .cf-btn-ghost:hover:not(:disabled) {
+    background-color: var(--surface-subtle);
+    color: var(--ink-primary);
+  }
+  .cf-btn-danger:hover:not(:disabled) {
+    opacity: 0.88;
+  }
+  .cf-row-interactive:hover {
+    background-color: var(--surface-subtle);
+  }
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cf-input,
+.cf-select,
+.cf-textarea {
+  min-height: 44px;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface-panel);
+  color: var(--ink-primary);
+  font-size: 0.9375rem;
+}
+
+.cf-panel {
+  background-color: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.cf-subtle {
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+@keyframes cf-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cf-reveal {
+  animation: cf-reveal var(--dur-base) var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cf-btn {
+    transition: none;
+  }
+  .cf-btn:active:not(:disabled) {
+    transform: none;
+  }
+  .cf-reveal {
+    animation: none;
+  }
 }
