@@ -10,9 +10,13 @@ import {
 } from "./claude-provider";
 import {
   ExtractRequestSchema,
-  type ExtractionResponse,
+  type ExtractedRule,
   ExtractionResponseSchema,
 } from "./extraction-schema";
+import {
+  type RejectedExtractedRule,
+  verifyExtractedQuotes,
+} from "./quote-check";
 import { type RateLimiter, getServerRateLimiter } from "./rate-limit";
 
 export interface HandleExtractDeps {
@@ -27,11 +31,14 @@ export interface ExtractRouteOutcome {
   status: number;
   headers?: Record<string, string>;
   body:
-    | ({
+    | {
         ok: true;
         requestId: string;
         tokenCount: number;
-      } & ExtractionResponse)
+        rules: ExtractedRule[];
+        rejectedRules: RejectedExtractedRule[];
+        unparsed: string[];
+      }
     | {
         ok: false;
         requestId: string;
@@ -162,12 +169,18 @@ export async function handleExtractRulesRequest(
       });
     }
 
+    const quoteChecked = verifyExtractedQuotes(
+      parsedReq.data.instructions,
+      validated.data,
+    );
+
     return finish(200, {
       ok: true,
       requestId,
       tokenCount,
-      rules: validated.data.rules,
-      unparsed: validated.data.unparsed,
+      rules: quoteChecked.accepted,
+      rejectedRules: quoteChecked.rejected,
+      unparsed: quoteChecked.unparsed,
     });
   } catch (err) {
     if (err instanceof ProviderNotConfiguredError) {

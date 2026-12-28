@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 3 (`stages/STAGE-3-RULES-AND-AGENTS.md`)
-**Next task:** 3.3
+**Next task:** 3.4
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -56,3 +56,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 2.9 | DONE | Playwright setup + Stage 2 E2E tests (sample, rule form, result, shared limit) + Stage 2 gate review | `npm run check` (59 tests) and `npm run test:e2e` (3 tests) passed |
 | 2026-12-29 | 3.1 | DONE | Extraction Zod schemas (Stage 2 fields, exact quote, possible readings, unparsed, 10k char limit) | `npm run check` passed (62 tests) |
 | 2026-12-29 | 3.2 | DONE | `/api/extract-rules` route, `.env.example`, Upstash rate limiter, timeout/bad-output/10k-limit/safe-log tests (live keys/Upstash WAITING FOR USER) | `npm run check` passed (67 tests) |
+| 2026-12-29 | 3.3 | DONE | Verbatim source quote verification (`src/ai/quote-check.ts`) integrated into `/api/extract-rules` | `npm run check` passed (69 tests) |
