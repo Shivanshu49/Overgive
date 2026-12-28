@@ -4,7 +4,7 @@
 **Result:** the user enters rules in a form and sees how they can combine into
 a loss before launch.
 
-- [ ] **2.1 Rule types.** Add Zod schemas for rules and test products.
+- [x] **2.1 Rule types.** Add Zod schemas for rules and test products.
 - [ ] **2.2 Search.** Build the search in `docs/04-ENGINE-RULES.md`.
   *Check:* all cases in `fixtures/stage3/cases.json` pass.
 - [ ] **2.3 Independent check.** Add the brute-force property test.

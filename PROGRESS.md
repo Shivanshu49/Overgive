@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 2 (`stages/STAGE-2-LOSS-PATH.md`)
-**Next task:** 2.1
+**Next task:** 2.2
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -40,3 +40,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 1.3 | DONE | Order types, classification, leakAmount, smallestCause, test fixture CSV helper | `npm run check` passed (16 tests, both floors match fixture) |
 | 2026-12-29 | 1.4 | DONE | Leak report summary totals, review counts and source groups (`src/engine/report.ts`) | `npm run check` passed (21 tests, both floors match fixture) |
 | 2026-12-29 | 1.5 | DONE | 5 Stage 1 property tests (500 runs each) + Stage 1 gate review | `npm run check` passed (26 tests) |
+| 2026-12-29 | 2.1 | DONE | Zod rule and product schemas, `isRuleMustBePaid`, `resolveRuleAmount` in `src/engine/rules.ts` | `npm run check` passed (30 tests, validates all stage3 fixture cases) |
