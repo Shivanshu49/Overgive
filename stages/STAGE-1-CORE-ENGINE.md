@@ -3,7 +3,7 @@
 **Result:** tested engine functions that calculate profit, classify each order
 and find the smallest cause. No product screens, AI, server, database or login.
 
-- [ ] **1.1 Project setup.** The app generator can refuse a folder that has
+- [x] **1.1 Project setup.** The app generator can refuse a folder that has
   files. If so, generate the app in a temporary folder and copy it here. Do not
   overwrite `AGENTS.md`, `CLAUDE.md`, `PROGRESS.md`, `docs`, `stages` or
   `fixtures`.
