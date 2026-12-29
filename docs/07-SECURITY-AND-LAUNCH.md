@@ -44,4 +44,4 @@ ask. Use a tested auth library, not custom code.
 - [ ] Error and uptime monitoring without merchant data (Sentry scrubber + `/api/health` built; live Sentry DSN & uptime account WAITING FOR USER)
 - [x] CI runs all checks (`.github/workflows/ci.yml`)
 - [x] Rollback steps tested (`docs/ROLLBACK.md`; live Vercel rollback waits for Vercel deploy)
-- [ ] README has setup, limits and an example (Task 5.9)
+- [x] README has setup, limits and an example (`README.md`)

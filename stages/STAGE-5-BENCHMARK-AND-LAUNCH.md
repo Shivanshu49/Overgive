@@ -29,7 +29,7 @@ again. If you fix code because of the closed set, it is no longer closed.
 - [x] **5.8 Demo.** The sample agent test opens in one click with no login. The
   sample leak report can take two clicks. A recorded agent run works if the AI
   service is not available.
-- [ ] **5.9 README.** Explain the problem, use, method, results, limits and
+- [x] **5.9 README.** Explain the problem, use, method, results, limits and
   similar tools.
 - [ ] **5.10 Release.** Show the user the final build and rollback steps. Deploy
   only after explicit approval. Test the link in a private window and on a
