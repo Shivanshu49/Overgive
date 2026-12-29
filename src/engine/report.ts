@@ -30,7 +30,7 @@ export function buildReport(
   floor: number = 0,
 ): LeakReport {
   if (!Number.isSafeInteger(floor)) {
-    throw new RangeError(`floor must be a safe integer, got ${String(floor)}`);
+    throw new RangeError("floor must be a safe integer.");
   }
 
   const giveawaysByOrder = new Map<string, GiveawayInput[]>();

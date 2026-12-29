@@ -12,7 +12,7 @@ function compareText(a: string, b: string): number {
 
 function assertSafeInt(value: number, label: string): void {
   if (!Number.isSafeInteger(value)) {
-    throw new RangeError(`${label} must be a safe integer, got ${String(value)}`);
+    throw new RangeError(`${label} must be a safe integer.`);
   }
 }
 
@@ -51,7 +51,7 @@ export function classifyOrder(
 
   let giveawayTotal = 0;
   for (const g of giveaways) {
-    assertSafeInt(g.amount, `giveaway ${g.giveawayId} amount`);
+    assertSafeInt(g.amount, "giveaway amount");
     giveawayTotal += g.amount;
   }
 

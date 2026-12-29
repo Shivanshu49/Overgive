@@ -69,7 +69,7 @@ export const LossPathInputSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["rules", index, "id"],
-          message: `Duplicate rule ID: ${rule.id}`,
+          message: "Duplicate rule ID.",
         });
       }
       seen.add(rule.id);
@@ -100,7 +100,7 @@ export function resolveRuleAmount(
   price: number,
 ): number {
   if (!Number.isSafeInteger(price) || price < 0) {
-    throw new RangeError(`price must be a non-negative safe integer, got ${String(price)}`);
+    throw new RangeError("price must be a non-negative safe integer.");
   }
   if (rule.amount.kind === "fixed") {
     return rule.amount.minor;

@@ -1,4 +1,5 @@
 import {
+  type RawSentryEvent,
   SENTRY_PRIVACY_DEFAULTS,
   scrubSentryEvent,
 } from "./monitoring/sentry-scrub";
@@ -11,14 +12,10 @@ if (dsn) {
       dsn,
       ...SENTRY_PRIVACY_DEFAULTS,
       beforeSend(event) {
-        return scrubSentryEvent(event);
+        return scrubSentryEvent(event as unknown as RawSentryEvent) as typeof event;
       },
-      beforeBreadcrumb(breadcrumb) {
-        return {
-          category: breadcrumb.category,
-          type: breadcrumb.type,
-          level: breadcrumb.level,
-        };
+      beforeBreadcrumb() {
+        return null;
       },
     });
   });

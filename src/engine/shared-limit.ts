@@ -121,13 +121,13 @@ export function evaluateSharedLimit(
   const floor = input.floor ?? 0;
 
   if (!Number.isSafeInteger(price) || price < 0) {
-    throw new RangeError(`price must be a non-negative safe integer, got ${String(price)}`);
+    throw new RangeError("price must be a non-negative safe integer.");
   }
   if (!Number.isSafeInteger(cost) || cost < 0) {
-    throw new RangeError(`cost must be a non-negative safe integer, got ${String(cost)}`);
+    throw new RangeError("cost must be a non-negative safe integer.");
   }
   if (!Number.isSafeInteger(floor)) {
-    throw new RangeError(`floor must be a safe integer, got ${String(floor)}`);
+    throw new RangeError("floor must be a safe integer.");
   }
 
   const base = price - cost;

@@ -63,9 +63,7 @@ export function parseMoney(
 
 function assertSafeIntegerMinor(minor: number): void {
   if (!Number.isSafeInteger(minor)) {
-    throw new RangeError(
-      `Money must be a safe integer in minor units, received: ${String(minor)}`,
-    );
+    throw new RangeError("Money must be a safe integer in minor units.");
   }
 }
 
