@@ -1,93 +1,123 @@
 @import "tailwindcss";
 
-/* Direction: Utilitarian financial audit ledger — calm paper surface, crisp hairline rules, single deep-teal accent, tabular numerals. Self-critique: keep chrome minimal so numbers and step paths carry visual weight. */
+/* Direction: Utilitarian financial audit ledger — neutral monochrome 4-step surfaces, Instrument Sans / Inter / JetBrains Mono, 1.25 fluid type scale, single deep-teal accent. Self-critique: keep chrome minimal and flat so tabular numbers and step paths carry visual weight. */
 
 :root {
-  --surface-page: #f8f8f6;
+  /* 90% neutral monochrome palette: 4 surface steps + 3 ink levels */
+  --surface-page: #fafafa;
   --surface-panel: #ffffff;
-  --surface-subtle: #f1f2ef;
-  --ink-primary: #14171a;
-  --ink-secondary: #4a525d;
-  --ink-muted: #5c6570;
-  --border-subtle: #dce0e4;
-  --border-strong: #b9c1ca;
+  --surface-subtle: #f4f4f5;
+  --surface-sunken: #ececef;
 
+  --ink-primary: #0a0a0a;
+  --ink-secondary: #52525b;
+  --ink-muted: #63636e;
+
+  --border-subtle: #e4e4e7;
+  --border-strong: #c8c8ce;
+
+  /* Single high-contrast accent strictly for primary CTAs, active states, and key highlights */
   --accent: #0f5c5c;
   --accent-hover: #0b4747;
   --accent-soft: #e6f2f2;
   --accent-ink: #ffffff;
 
-  --status-loss-bg: #fdf0ef;
+  /* Semantic status tokens (compact badges, text, and left hairline accents) */
+  --status-loss-bg: #fdf2f2;
   --status-loss-border: #e5b3af;
+  --status-loss-accent: #b91c1c;
   --status-loss-ink: #991b1b;
 
-  --status-warn-bg: #fef7e6;
+  --status-warn-bg: #fef9eb;
   --status-warn-border: #e7c986;
+  --status-warn-accent: #b45309;
   --status-warn-ink: #854d0e;
 
   --status-ok-bg: #eef8f1;
   --status-ok-border: #a9d9b7;
+  --status-ok-accent: #15803d;
   --status-ok-ink: #166534;
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Self-hosted next/font stacks with zero runtime remote requests */
+  --font-display-stack: var(--font-display), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans-stack: var(--font-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono-stack: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* 1.25 (Major Third) fluid modular type scale */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-body: 1rem;
+  --text-h3: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+  --text-h2: clamp(1.25rem, 1.15rem + 0.45vw, 1.5625rem);
+  --text-h1: clamp(1.5625rem, 1.35rem + 0.9vw, 1.953rem);
+  --text-display: clamp(1.953rem, 1.45rem + 2vw, 3.052rem);
 
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
 
-  /* Consistent top-down elevation and z-layering */
-  --shadow-header: 0 1px 2px rgba(20, 23, 26, 0.04);
-  --shadow-panel: 0 1px 2px rgba(20, 23, 26, 0.05), 0 4px 12px rgba(20, 23, 26, 0.03);
-  --shadow-elevated: 0 2px 6px rgba(20, 23, 26, 0.07), 0 10px 24px rgba(20, 23, 26, 0.05);
-  --shadow-btn-primary: 0 1px 2px rgba(15, 92, 92, 0.24), 0 3px 8px rgba(15, 92, 92, 0.14);
+  /* Subtle elevation reserved only for primary CTA and transient disclosures */
+  --shadow-elevated: 0 2px 6px rgba(10, 10, 10, 0.05), 0 10px 24px rgba(10, 10, 10, 0.04);
+  --shadow-btn-primary: 0 1px 2px rgba(15, 92, 92, 0.22), 0 2px 6px rgba(15, 92, 92, 0.12);
+  --hero-grid-line: rgba(10, 10, 10, 0.045);
+  --hero-glow: rgba(15, 92, 92, 0.055);
+
+  --z-sticky: 15;
   --z-header: 20;
+  --z-progress: 40;
   --z-skip: 50;
 
-  /* Motion tokens: no linear easing, exits faster than enters, all durations <= 300ms */
+  /* Motion tokens: no linear easing for timed movement, exits faster than enters, all durations <= 400ms */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-spring: cubic-bezier(0.34, 1.35, 0.64, 1);
-  --dur-press: 110ms;
+  --dur-press: 100ms;
   --dur-exit: 120ms;
-  --dur-fast: 160ms;
+  --dur-fast: 150ms;
   --dur-base: 220ms;
   --dur-panel: 300ms;
+  --dur-reveal: 340ms;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --surface-page: #0f1215;
-    --surface-panel: #161a1f;
-    --surface-subtle: #1e232a;
-    --ink-primary: #f1f4f7;
-    --ink-secondary: #b2bcc7;
-    --ink-muted: #98a4b2;
-    --border-subtle: #2a313a;
-    --border-strong: #3e4855;
+    --surface-page: #0a0a0a;
+    --surface-panel: #121214;
+    --surface-subtle: #18181b;
+    --surface-sunken: #202024;
+
+    --ink-primary: #f5f5f7;
+    --ink-secondary: #a1a1aa;
+    --ink-muted: #8c8c96;
+
+    --border-subtle: #26262b;
+    --border-strong: #3a3a42;
 
     --accent: #38a8a8;
     --accent-hover: #4ec0c0;
-    --accent-soft: #132d2f;
+    --accent-soft: #102b2d;
     --accent-ink: #07191a;
 
-    --status-loss-bg: #2b1416;
+    --status-loss-bg: #261214;
     --status-loss-border: #6e2b31;
+    --status-loss-accent: #f87171;
     --status-loss-ink: #fca5a5;
 
-    --status-warn-bg: #2b210e;
+    --status-warn-bg: #261e0e;
     --status-warn-border: #72541c;
+    --status-warn-accent: #fbbf24;
     --status-warn-ink: #fcd37b;
 
-    --status-ok-bg: #11261a;
+    --status-ok-bg: #102418;
     --status-ok-border: #26603e;
+    --status-ok-accent: #4ade80;
     --status-ok-ink: #86efac;
 
-    --shadow-header: 0 1px 3px rgba(0, 0, 0, 0.28);
-    --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.28), 0 4px 14px rgba(0, 0, 0, 0.2);
-    --shadow-elevated: 0 2px 8px rgba(0, 0, 0, 0.38), 0 12px 28px rgba(0, 0, 0, 0.28);
-    --shadow-btn-primary: 0 1px 2px rgba(0, 0, 0, 0.35), 0 3px 10px rgba(56, 168, 168, 0.18);
+    --shadow-elevated: 0 2px 8px rgba(0, 0, 0, 0.34), 0 12px 28px rgba(0, 0, 0, 0.24);
+    --shadow-btn-primary: 0 1px 2px rgba(0, 0, 0, 0.35), 0 3px 10px rgba(56, 168, 168, 0.16);
+    --hero-grid-line: rgba(255, 255, 255, 0.045);
+    --hero-glow: rgba(56, 168, 168, 0.08);
   }
 }
 
@@ -96,18 +126,85 @@ body {
   overflow-x: clip;
   background-color: var(--surface-page);
   color: var(--ink-primary);
-  font-family: var(--font-sans);
-  line-height: 1.55;
+  font-family: var(--font-sans-stack);
+  font-size: var(--text-body);
+  line-height: 1.6;
 }
 
 h1,
 h2,
 h3 {
+  font-family: var(--font-display-stack);
   overflow-wrap: break-word;
   min-width: 0;
 }
 
+/* Shared 12-column container and grid (max-w-[1280px], gap-4 mobile / gap-6 desktop, px-6 outer margin) */
+.cf-container {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1280px;
+  padding-inline: 1.5rem;
+}
+
+.cf-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (min-width: 1024px) {
+  .cf-grid {
+    gap: 1.5rem;
+  }
+}
+
+/* Typography scale helpers */
+.cf-font-display {
+  font-family: var(--font-display-stack);
+}
+
+.cf-heading-display {
+  font-family: var(--font-display-stack);
+  font-size: var(--text-display);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.cf-heading-1 {
+  font-family: var(--font-display-stack);
+  font-size: var(--text-h1);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+
+.cf-heading-2 {
+  font-family: var(--font-display-stack);
+  font-size: var(--text-h2);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.cf-heading-3 {
+  font-family: var(--font-display-stack);
+  font-size: var(--text-h3);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.cf-prose {
+  max-width: 65ch;
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
+
+/* Money and metrics: JetBrains Mono with tabular numerals */
 .tabular-money {
+  font-family: var(--font-mono-stack);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
   text-align: right;
@@ -115,7 +212,60 @@ h3 {
 }
 
 .font-code {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono-stack);
+}
+
+/* Subtle CSS-only ledger depth on the Start fold (zero WebGL, zero JS, zero multi-color gradient) */
+.cf-hero-backdrop {
+  position: relative;
+  background-image:
+    radial-gradient(64% 80% at 18% 0%, var(--hero-glow) 0%, transparent 72%),
+    linear-gradient(to right, var(--hero-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--hero-grid-line) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
+  background-position: top center, top center, top center;
+}
+
+/* Scroll-linked reading progress hairline (pure CSS animation-timeline, GPU transform only) */
+.cf-scroll-progress {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: var(--z-progress);
+  background-color: var(--accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  @keyframes cf-scroll-progress-scale {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  .cf-scroll-progress {
+    display: block;
+    /* Direct 1:1 mapping to native scroll position (not timed movement) */
+    animation: cf-scroll-progress-scale linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
+/* Sticky ultra-compact context bar (md+ only to keep mobile viewports open) */
+.cf-sticky-strip {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  background-color: var(--surface-panel);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 /* Horizontal table scroll containment (prevents browser back/forward hijacking while keeping touch momentum) */
@@ -125,7 +275,48 @@ h3 {
   -webkit-overflow-scrolling: touch;
 }
 
-/* Interactive controls: >= 44x44px touch targets, instant focus-visible, tactile press, hover only on hover-capable devices */
+/* Navigation links with GPU-composited underline slide and active route bar */
+.cf-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.5rem 0.625rem;
+  color: var(--ink-secondary);
+  border-radius: var(--radius-sm);
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.cf-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0.625rem;
+  right: 0.625rem;
+  bottom: 0.375rem;
+  height: 2px;
+  border-radius: 999px;
+  background-color: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.cf-nav-link[aria-current="page"] {
+  color: var(--ink-primary);
+}
+
+.cf-nav-link[aria-current="page"]::after {
+  transform: scaleX(1);
+}
+
+.cf-nav-link:active {
+  transform: scale(0.98);
+  transition-duration: var(--dur-press);
+}
+
+/* Interactive controls: >= 44x44px touch targets, instant focus-visible, tactile scale(0.98) press, hover lift on pointer devices */
 .cf-btn {
   display: inline-flex;
   align-items: center;
@@ -140,11 +331,11 @@ h3 {
   line-height: 1.25;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: transform var(--dur-fast) var(--ease-spring), opacity var(--dur-fast) var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 
 .cf-btn:active:not(:disabled) {
-  transform: scale(0.96);
+  transform: scale(0.98);
   transition-duration: var(--dur-press);
   transition-timing-function: var(--ease-out);
 }
@@ -158,10 +349,6 @@ h3 {
   background-color: var(--accent);
   color: var(--accent-ink);
   box-shadow: var(--shadow-btn-primary);
-}
-
-.cf-btn-primary:active:not(:disabled) {
-  box-shadow: none;
 }
 
 .cf-btn-secondary {
@@ -188,11 +375,11 @@ h3 {
   min-height: 44px;
   min-width: 44px;
   padding: 0 0.25rem;
-  transition: transform var(--dur-fast) var(--ease-spring), opacity var(--dur-fast) var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 
 .cf-link:active {
-  transform: scale(0.96);
+  transform: scale(0.98);
   transition-duration: var(--dur-press);
   transition-timing-function: var(--ease-out);
 }
@@ -204,11 +391,11 @@ h3 {
   cursor: pointer;
   align-items: center;
   gap: 0.5rem;
-  transition: transform var(--dur-fast) var(--ease-spring), opacity var(--dur-fast) var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 
 .cf-chip:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
   transition-duration: var(--dur-press);
   transition-timing-function: var(--ease-out);
 }
@@ -230,11 +417,11 @@ h3 {
   font-weight: 500;
   font-size: 0.875rem;
   cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease-spring), opacity var(--dur-fast) var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 
 .cf-file-input:active::file-selector-button {
-  transform: scale(0.96);
+  transform: scale(0.98);
   transition-duration: var(--dur-press);
   transition-timing-function: var(--ease-out);
 }
@@ -263,11 +450,19 @@ h3 {
 }
 
 @media (hover: hover) {
+  .cf-nav-link:hover {
+    color: var(--ink-primary);
+  }
+  .cf-nav-link:hover::after {
+    transform: scaleX(1);
+  }
   .cf-btn-primary:hover:not(:disabled) {
     background-color: var(--accent-hover);
+    transform: translateY(-1px);
   }
   .cf-btn-secondary:hover:not(:disabled) {
     background-color: var(--surface-subtle);
+    transform: translateY(-1px);
   }
   .cf-btn-ghost:hover:not(:disabled) {
     background-color: var(--surface-subtle);
@@ -275,6 +470,7 @@ h3 {
   }
   .cf-btn-danger:hover:not(:disabled) {
     opacity: 0.88;
+    transform: translateY(-1px);
   }
   .cf-btn:hover:not(:disabled) .cf-arrow-nudge {
     transform: translateX(3px);
@@ -283,7 +479,13 @@ h3 {
     opacity: 0.78;
   }
   .cf-chip:hover {
-    opacity: 0.9;
+    opacity: 0.92;
+    transform: translateY(-1px);
+  }
+  .cf-input:hover:not(:disabled),
+  .cf-select:hover:not(:disabled),
+  .cf-textarea:hover:not(:disabled) {
+    border-color: var(--ink-secondary);
   }
   .cf-file-input:hover::file-selector-button {
     background-color: var(--surface-subtle);
@@ -311,11 +513,11 @@ h3 {
   font-size: 0.9375rem;
 }
 
+/* Flat calm surfaces separated by tonal steps instead of heavy shadows or nested borders */
 .cf-panel {
   background-color: var(--surface-panel);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-panel);
 }
 
 .cf-elevated {
@@ -324,8 +526,46 @@ h3 {
 
 .cf-subtle {
   background-color: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
+}
+
+.cf-sunken {
+  background-color: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+}
+
+/* Neutral status highlight card: preserves 90% monochrome with a 3px semantic left hairline */
+.cf-status-card {
+  background-color: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-left-width: 3px;
+  border-radius: var(--radius-md);
+}
+
+.cf-status-card[data-tone="loss"] {
+  border-left-color: var(--status-loss-accent);
+}
+
+.cf-status-card[data-tone="warn"] {
+  border-left-color: var(--status-warn-accent);
+}
+
+.cf-status-card[data-tone="ok"] {
+  border-left-color: var(--status-ok-accent);
+}
+
+/* Upload dropzone feedback */
+.cf-dropzone {
+  background-color: var(--surface-subtle);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.cf-dropzone[data-drag-active="true"] {
+  border-style: solid;
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
 }
 
 /* GPU-only progress bar (transform: scaleX, never width) */
@@ -352,11 +592,25 @@ h3 {
   opacity: 0.65;
 }
 
-/* Keyframes: strictly transform and opacity only, all <= 300ms */
+/* Scroll-once reveal container: defaults to visible (SSR & JS-off safe), GPU-only, <= 400ms */
+.cf-scroll-reveal {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity var(--dur-reveal) var(--ease-out),
+    transform var(--dur-reveal) var(--ease-out);
+}
+
+.cf-scroll-reveal[data-reveal="hidden"] {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+/* Keyframes: strictly transform and opacity only, all <= 340ms */
 @keyframes cf-reveal {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -367,7 +621,7 @@ h3 {
 @keyframes cf-peak-reveal {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.99);
+    transform: translateY(12px) scale(0.99);
   }
   to {
     opacity: 1;
@@ -378,7 +632,7 @@ h3 {
 @keyframes cf-origin-enter {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.98);
+    transform: translateY(-4px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -393,18 +647,18 @@ h3 {
   }
   to {
     opacity: 0;
-    transform: translateY(-4px) scale(0.98);
+    transform: translateY(-4px) scale(0.985);
   }
 }
 
 @keyframes cf-pop {
   0% {
     opacity: 0;
-    transform: translateY(3px) scale(0.9);
+    transform: translateY(3px) scale(0.92);
   }
   65% {
     opacity: 1;
-    transform: translateY(-1px) scale(1.06);
+    transform: translateY(-1px) scale(1.05);
   }
   100% {
     opacity: 1;
@@ -417,11 +671,11 @@ h3 {
 }
 
 .cf-stagger-item {
-  animation: cf-reveal var(--dur-fast) var(--ease-out) both;
+  animation: cf-reveal var(--dur-panel) var(--ease-out) both;
 }
 
 .cf-peak-reveal {
-  animation: cf-peak-reveal var(--dur-panel) var(--ease-out) both;
+  animation: cf-peak-reveal var(--dur-reveal) var(--ease-out) both;
 }
 
 .cf-origin-top {
@@ -451,18 +705,35 @@ h3 {
   html {
     scroll-behavior: auto;
   }
+  .cf-scroll-progress {
+    display: none;
+  }
+  .cf-scroll-reveal,
+  .cf-scroll-reveal[data-reveal="hidden"] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .cf-nav-link,
+  .cf-nav-link::after,
   .cf-btn,
   .cf-link,
   .cf-chip,
+  .cf-dropzone,
   .cf-file-input::file-selector-button,
   .cf-arrow-nudge,
   .cf-chevron,
   .cf-progress-fill {
     transition: none;
   }
+  .cf-nav-link:active,
   .cf-btn:active:not(:disabled),
+  .cf-btn-primary:hover:not(:disabled),
+  .cf-btn-secondary:hover:not(:disabled),
+  .cf-btn-danger:hover:not(:disabled),
   .cf-link:active,
   .cf-chip:active,
+  .cf-chip:hover,
   .cf-file-input:active::file-selector-button,
   .cf-btn:hover:not(:disabled) .cf-arrow-nudge,
   .cf-btn:active:not(:disabled) .cf-arrow-nudge {

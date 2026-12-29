@@ -1,6 +1,29 @@
 import type { Metadata } from "next";
+import { Instrument_Sans, Inter, JetBrains_Mono } from "next/font/google";
 import Link from "next/link";
+import { PrimaryNav } from "@/features/shared/PrimaryNav";
 import "./globals.css";
+
+const instrumentSans = Instrument_Sans({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-mono",
+  display: "swap",
+});
 
 const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
@@ -34,8 +57,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      className={`${instrumentSans.variable} ${inter.variable} ${jetbrainsMono.variable}`}
+    >
       <body className="flex min-h-screen flex-col antialiased">
+        <div className="cf-scroll-progress" aria-hidden="true" />
+
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[var(--z-skip)] focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded focus:bg-[var(--accent)] focus:px-4 focus:py-2 focus:text-[var(--accent-ink)]"
@@ -48,25 +76,17 @@ export default function RootLayout({
           style={{
             backgroundColor: "var(--surface-panel)",
             borderColor: "var(--border-subtle)",
-            boxShadow: "var(--shadow-header)",
           }}
         >
-          <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+          <div className="cf-container flex items-center justify-between gap-4 py-2.5">
             <Link
               href="/"
-              className="cf-link text-base font-semibold tracking-tight"
+              className="cf-link cf-font-display text-base font-semibold tracking-tight"
               style={{ color: "var(--ink-primary)" }}
             >
               Overgive
             </Link>
-            <nav aria-label="Primary" className="flex items-center gap-2">
-              <Link href="/agent-test" className="cf-btn cf-btn-ghost text-sm">
-                Agent test
-              </Link>
-              <Link href="/leak-report" className="cf-btn cf-btn-ghost text-sm">
-                Check past orders
-              </Link>
-            </nav>
+            <PrimaryNav />
           </div>
         </header>
 
@@ -81,15 +101,15 @@ export default function RootLayout({
             color: "var(--ink-secondary)",
           }}
         >
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-            <p>
+          <div className="cf-container flex flex-wrap items-center justify-between gap-4">
+            <p className="max-w-[65ch]">
               Profit equals list price minus product cost minus giveaways. Shipping, payment fees, tax and ads are excluded.
             </p>
             <nav aria-label="Legal" className="flex items-center gap-3">
-              <Link href="/privacy" className="cf-link underline underline-offset-4">
+              <Link href="/privacy" className="cf-nav-link text-sm">
                 Privacy
               </Link>
-              <Link href="/terms" className="cf-link underline underline-offset-4">
+              <Link href="/terms" className="cf-nav-link text-sm">
                 Terms
               </Link>
             </nav>

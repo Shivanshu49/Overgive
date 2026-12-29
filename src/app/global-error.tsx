@@ -2,6 +2,81 @@
 
 import Link from "next/link";
 
+const FALLBACK_CSS = `
+:root {
+  --ge-bg: #fafafa;
+  --ge-panel: #ffffff;
+  --ge-ink: #0a0a0a;
+  --ge-muted: #52525b;
+  --ge-border: #e4e4e7;
+  --ge-border-strong: #c8c8ce;
+  --ge-accent: #0f5c5c;
+  --ge-accent-ink: #ffffff;
+  --ge-loss: #b91c1c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ge-bg: #0a0a0a;
+    --ge-panel: #121214;
+    --ge-ink: #f5f5f7;
+    --ge-muted: #a1a1aa;
+    --ge-border: #26262b;
+    --ge-border-strong: #3a3a42;
+    --ge-accent: #38a8a8;
+    --ge-accent-ink: #07191a;
+    --ge-loss: #f87171;
+  }
+}
+.ge-body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.6;
+  background-color: var(--ge-bg);
+  color: var(--ge-ink);
+}
+.ge-card {
+  max-width: 560px;
+  width: 100%;
+  background-color: var(--ge-panel);
+  border: 1px solid var(--ge-border);
+  border-left: 3px solid var(--ge-loss);
+  border-radius: 10px;
+  padding: 28px;
+}
+.ge-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 18px;
+  border-radius: 6px;
+  font-weight: 500;
+  font-size: 15px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ge-btn:focus-visible {
+  outline: 2px solid var(--ge-accent);
+  outline-offset: 2px;
+}
+.ge-btn-primary {
+  border: none;
+  background-color: var(--ge-accent);
+  color: var(--ge-accent-ink);
+}
+.ge-btn-secondary {
+  border: 1px solid var(--ge-border-strong);
+  background-color: var(--ge-panel);
+  color: var(--ge-ink);
+}
+`;
+
 export default function GlobalError({
   reset,
 }: {
@@ -10,35 +85,15 @@ export default function GlobalError({
 }) {
   return (
     <html lang="en">
-      <body
-        style={{
-          margin: 0,
-          minHeight: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "24px",
-          fontFamily:
-            'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-          backgroundColor: "#f8f8f6",
-          color: "#14171a",
-        }}
-      >
-        <main
-          role="alert"
-          style={{
-            maxWidth: "560px",
-            width: "100%",
-            backgroundColor: "#ffffff",
-            border: "1px solid #dce0e4",
-            borderRadius: "10px",
-            padding: "28px",
-          }}
-        >
-          <h1 style={{ margin: 0, fontSize: "24px", fontWeight: 600 }}>
+      <head>
+        <style>{FALLBACK_CSS}</style>
+      </head>
+      <body className="ge-body">
+        <main role="alert" className="ge-card">
+          <h1 style={{ margin: 0, fontSize: "24px", fontWeight: 600, letterSpacing: "-0.02em" }}>
             Something went wrong
           </h1>
-          <p style={{ marginTop: "12px", color: "#4a525d", lineHeight: 1.55 }}>
+          <p style={{ marginTop: "12px", color: "var(--ge-muted)", maxWidth: "65ch" }}>
             Overgive ran into an unexpected error. Try reloading this page. Your
             local CSV files stay in your browser and are never uploaded.
           </p>
@@ -46,36 +101,11 @@ export default function GlobalError({
             <button
               type="button"
               onClick={() => reset()}
-              style={{
-                minHeight: "44px",
-                minWidth: "44px",
-                padding: "10px 18px",
-                borderRadius: "6px",
-                border: "none",
-                backgroundColor: "#0f5c5c",
-                color: "#ffffff",
-                fontWeight: 500,
-                cursor: "pointer",
-              }}
+              className="ge-btn ge-btn-primary"
             >
               Try again
             </button>
-            <Link
-              href="/"
-              style={{
-                minHeight: "44px",
-                minWidth: "44px",
-                padding: "10px 18px",
-                borderRadius: "6px",
-                border: "1px solid #b9c1ca",
-                backgroundColor: "#ffffff",
-                color: "#14171a",
-                fontWeight: 500,
-                textDecoration: "none",
-                display: "inline-flex",
-                alignItems: "center",
-              }}
-            >
+            <Link href="/" className="ge-btn ge-btn-secondary">
               Go to Start
             </Link>
           </div>
