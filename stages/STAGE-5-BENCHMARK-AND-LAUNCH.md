@@ -26,7 +26,7 @@ again. If you fix code because of the closed set, it is no longer closed.
 
 ## Launch
 - [ ] **5.7 Launch checklist.** Complete `docs/07-SECURITY-AND-LAUNCH.md`.
-- [ ] **5.8 Demo.** The sample agent test opens in one click with no login. The
+- [x] **5.8 Demo.** The sample agent test opens in one click with no login. The
   sample leak report can take two clicks. A recorded agent run works if the AI
   service is not available.
 - [ ] **5.9 README.** Explain the problem, use, method, results, limits and
