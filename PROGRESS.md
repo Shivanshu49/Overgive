@@ -2,7 +2,7 @@
 
 **Branch:** `build/full`
 **Current stage:** 5 (`stages/STAGE-5-BENCHMARK-AND-LAUNCH.md`)
-**Next task:** 5.10
+**Next task:** 5.11
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -91,3 +91,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 5.7 | WAITING FOR USER | Launch checklist built: CSP/security headers, `/privacy`, `/terms`, `not-found`, OG image/icon/sitemap/robots, `/api/health`, lazy scrubbed Sentry init, GitHub Actions CI, `docs/ROLLBACK.md`, 0 npm vulns, 0 bundle secrets; live Sentry/uptime/Vercel accounts WAITING FOR USER | `npm run check` passed (119 tests) |
 | 2026-12-29 | 5.8 | DONE | Verified 1-click sample agent test, 2-click sample leak report, offline recorded run under 503 AI failure, security headers, `/api/health`, `/privacy`, `/terms`, SEO routes, 404, 0 cookies | `npm run check` (119 tests) and `npm run test:e2e` (11 tests) passed |
 | 2026-12-29 | 5.9 | DONE | Plain-English `README.md` with problem, example, setup, method, measured vs pending results, honest limits and similar tools | `npm run check` passed (119 tests) |
+| 2026-12-29 | 5.10 | WAITING FOR USER | Prepared release guide (`docs/RELEASE-CHECKLIST.md`) and rollback steps (`docs/ROLLBACK.md`); production deploy & live private/phone verification require explicit user approval | `npm run check` (119 tests) and `npm run test:e2e` (11 tests) passed |
