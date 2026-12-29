@@ -47,7 +47,7 @@ export default function PrivacyPage() {
         <section>
           <h2 className="text-base font-semibold">5. Error monitoring</h2>
           <p className="mt-2" style={{ color: "var(--ink-secondary)" }}>
-            When Sentry error reporting is configured, Crossfire keeps session replay disabled and strips request bodies, query strings, cookies, headers, merchant file data and rule text before sending technical crash metadata.
+            When Sentry error reporting is configured, Crossfire keeps session replay and breadcrumbs disabled and constructs outgoing events from a strict allowlist: error type, stack file and line (without query or hash strings), release and environment. Error messages, nested cause messages, tags, extra fields, request data, user data and local variables are never sent.
           </p>
         </section>
       </div>

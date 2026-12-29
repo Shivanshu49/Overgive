@@ -21,13 +21,13 @@ No single rule caused the loss. The three rules combined to cause it.
 Crossfire uses one pure TypeScript engine (`src/engine/`) for both parts. All money values are exact integer minor units (paise or cents). The engine has no network, clock, random or AI calls. AI never decides whether a leak exists. The engine decides.
 
 1. Pre-launch agent test (`/agent-test` and `/agent-test/sample`):
-   - Paste plain-English agent instructions (optional, sent to our server and the Claude API) or enter rules directly in the form.
-   - Crossfire rejects any extracted rule whose quote does not appear verbatim in the pasted text.
+   - Enter a separate name and instruction text for each agent (up to 10,000 characters total; optional extraction sent to our server and the Claude API) or enter rules directly in the form.
+   - Each extracted rule keeps its agent. Crossfire rejects any extracted rule whose quote does not appear verbatim in that agent's own instructions.
    - Confirm, edit or remove every extracted rule before the search can run.
    - For unclear rules, Crossfire runs the search under each reading and reports whether the threshold is crossed in all readings or only some.
    - Breadth-first search checks all permitted rule combinations up to `maxSteps` (default 6) and 200,000 states in a Web Worker. It returns the shortest path and the largest path.
-   - Shared limit calculation reserves full amounts for must-be-paid rules (refunds by default) and suggests one shared per-order budget for limited rules.
-   - Agent replay gives each agent its original instructions in an in-memory fake shop with no payment keys and reports "leak occurred in X of 10 runs", including 0.
+   - Shared limit calculation reserves full amounts (`amount * maxUses`) for must-be-paid rules (refunds by default) and suggests one shared per-order budget for limited rules.
+   - Agent replay gives each agent only its own instructions, its event and needed order facts in an in-memory fake shop with no payment keys. Every tool call is checked against confirmed rules (`type`, `event`, `minPrice`, `amount`, `maxUses`, `blockedBy`). Each run is reported as `COMBINED_LEAK`, `RULE_BROKEN` (priority over leaks), `NEEDS_REVIEW`, `OTHER_LEAK`, `NO_LEAK` or `FAILED`. The server executes one run per request with a 50-second deadline while the browser starts `N` runs sequentially with live progress, cancel and preserved partial results. "Leak occurred in X of N runs" counts only `COMBINED_LEAK`, and all other counts are shown. Handwritten and fake-provider runs are labeled "Example run" using the server's explicit `resultSource`.
 2. Past-order leak report (`/leak-report`):
    - Load `orders.csv` and `giveaways.csv` (up to 5 MB and 50,000 rows per file) or click "Load sample data".
    - All CSV parsing and classification run in a browser Web Worker in memory only. Your files stay in the browser and are never uploaded, logged or stored in localStorage or IndexedDB.
@@ -58,8 +58,8 @@ Copy `.env.example` to `.env.local` only if you want live Claude API rule extrac
 - `ANTHROPIC_API_KEY`: server-only Claude API key.
 - `ANTHROPIC_SPENDING_LIMIT_CONFIRMED`: set to `true` only after you configure a spending limit in the Anthropic console.
 - `ANTHROPIC_MODEL`: Claude model identifier used by server routes and benchmark scripts.
-- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`: Upstash Redis credentials for per-IP and global daily rate limits. Production AI routes fail closed with HTTP 503 if these are absent.
-- `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN`: optional Sentry DSNs. Session replay is disabled and merchant data, rule text and request bodies are scrubbed before sending.
+- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`: Upstash Redis credentials for per-IP (using Vercel's `x-real-ip` on Vercel) and global daily rate limits. Production AI routes check Claude configuration first, fail closed with HTTP 503 if Upstash is absent or unreachable, enforce a 64 KB real-byte body limit (HTTP 413), and reject `CROSSFIRE_FAKE_AI` whenever `VERCEL` is set.
+- `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN`: optional Sentry DSNs. Outgoing events are built from a strict allowlist (error type, stack file and line, release and environment only) with session replay and breadcrumbs disabled.
 - `NEXT_PUBLIC_SITE_URL`: public base URL for `sitemap.xml`, `robots.txt` and social metadata.
 
 ## Verification commands
