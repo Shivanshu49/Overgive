@@ -1,8 +1,8 @@
 # Progress
 
 **Branch:** `build/full`
-**Current stage:** 5 (`stages/STAGE-5-BENCHMARK-AND-LAUNCH.md`)
-**Next task:** 5.11
+**Current stage:** 5 (`stages/STAGE-5-BENCHMARK-AND-LAUNCH.md`) — build complete (external items WAITING FOR USER)
+**Next task:** None (see WAITING FOR USER items below)
 
 ## Stage gates
 - [x] Stage 1: core engine, verified by stage review
@@ -10,7 +10,7 @@
 - [x] Stage 3: plain-English rules and agent replay, verified by stage review
 - [ ] Owner check: not done (user talked to 3 shop owners, at least 2 say the problem is real)
 - [x] Stage 4: leak report, verified by stage review
-- [ ] Stage 5: benchmark and launch, verified by stage review
+- [x] Stage 5: benchmark and launch code/docs verified (external sets, live AI runs, accounts, deploy & video WAITING FOR USER)
 
 Under decision D-31, the agent runs Stages 1 to 5 in order on `build/full` with
 one local commit per task and a stage-end review report. The owner check stays
@@ -47,6 +47,12 @@ Do not write owner names or customer data here.
 - **Status:** Complete (Tasks 4.1 to 4.5 DONE). Owner check remains marked "not done" (WAITING FOR USER).
 - **Verification:** `npm run check` passed (26 test files / 92 tests including `fixtures/stage1/` and `fixtures/stage1-bad/expected.json` contract tests and 50,000-row worker test) and `npm run test:e2e` passed (9 Playwright browser tests across Stages 2–4, 0 retries). Verified sample leak report ("₹150.01 lost across 3 orders because giveaways combined."), floor=100 recalculation ("₹450.00 below your limit across 3 orders"), 13 bad-file row problems, source-only prefill via client-only hash fragment (D-34), keyboard-only main path, 360/768/1440 px viewports with zero horizontal overflow, reduced motion, and zero network requests containing order file data.
 - **Known limits:** Uses Crossfire CSV format with downloadable templates only (no shop-specific export importers yet per D-04). Limit replay remains in Later (`stages/LATER-LIMIT-REPLAY.md`). Owner interviews not done yet.
+
+### Stage 5: benchmark and launch (2026-12-29)
+- **Status:** All code, tests, docs, CI, security headers, legal pages, SEO routes, benchmark harnesses and scripts built on `build/full`. External/account/live items marked `WAITING FOR USER` (Tasks 5.1 closed half, 5.2, 5.5 live AI/closed, 5.6 live AI/closed, 5.7 live Sentry/uptime accounts, 5.10 deploy, 5.11 recording).
+- **Verification:** `npm run check` passed (31 test files / 119 tests, 0 npm audit vulns, 0 secrets in client bundle or git history) and `npm run test:e2e` passed (11 Playwright browser tests, 0 retries). All 20 open benchmark hand-made labels matched the independent brute-force oracle (`tests/benchmark/labels.test.ts`), and Crossfire deterministic search scored 20/20 on the 20 open sets (`tests/benchmark/runner.test.ts`).
+- **Waiting for user:** 10 externally authored closed sets (`benchmark/closed-sets.json`), Claude API key + Anthropic spending limit for live extraction/replay/benchmark runs, Upstash Redis / Sentry / Vercel accounts, 3 shop owner interviews, production deployment approval + live private-window/phone verification, and recording the 2-minute demo video (`docs/DEMO-VIDEO-SCRIPT.md`).
+- **Known limits:** 30 sets is a small benchmark sample. No live AI benchmark, live agent replay or owner feedback results have been measured yet. Sample replay remains labeled "Recorded run — Example run (not live)". `stages/LATER-LIMIT-REPLAY.md` was intentionally not built.
 
 ## Log
 | Date | Task | Status | Result | Check output |
@@ -92,3 +98,4 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 5.8 | DONE | Verified 1-click sample agent test, 2-click sample leak report, offline recorded run under 503 AI failure, security headers, `/api/health`, `/privacy`, `/terms`, SEO routes, 404, 0 cookies | `npm run check` (119 tests) and `npm run test:e2e` (11 tests) passed |
 | 2026-12-29 | 5.9 | DONE | Plain-English `README.md` with problem, example, setup, method, measured vs pending results, honest limits and similar tools | `npm run check` passed (119 tests) |
 | 2026-12-29 | 5.10 | WAITING FOR USER | Prepared release guide (`docs/RELEASE-CHECKLIST.md`) and rollback steps (`docs/ROLLBACK.md`); production deploy & live private/phone verification require explicit user approval | `npm run check` (119 tests) and `npm run test:e2e` (11 tests) passed |
+| 2026-12-29 | 5.11 | WAITING FOR USER | Prepared 2-minute spoken demo video script (`docs/DEMO-VIDEO-SCRIPT.md`); video recording requires user | `npm run check` (119 tests) and `npm run test:e2e` (11 tests) passed |
