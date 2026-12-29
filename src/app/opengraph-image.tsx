@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 export const alt =
-  "Crossfire — Pre-launch AI agent giveaway test and past-order leak report";
+  "Overgive — Find where your AI agents give away too much, together.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -30,12 +30,12 @@ export default function OpenGraphImage() {
               backgroundColor: "#0f5c5c",
             }}
           />
-          <span style={{ fontSize: 30, fontWeight: 700 }}>Crossfire</span>
+          <span style={{ fontSize: 30, fontWeight: 700 }}>Overgive</span>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div style={{ fontSize: 54, fontWeight: 700, lineHeight: 1.15 }}>
-            Find how separate AI agents combine into a loss before launch
+            Find where your AI agents give away too much, together.
           </div>
           <div style={{ fontSize: 26, color: "#4a525d", lineHeight: 1.4 }}>
             Test discount, refund and support credit rules together, replay them in a fake shop, and suggest one shared order budget.

@@ -1,6 +1,6 @@
 # Single-Prompt AI Baseline Specification (Task 5.4)
 
-To compare Crossfire fairly against a single direct LLM call, the baseline prompt receives the exact same rules, test product, allowed events, step limit and question. It states every arithmetic rule explicitly (minor units, floor rounding for percents, caps, `minPrice`, `maxUses`, directional `blockedBy`, and strict `< floor` leak inequality) so the baseline is serious rather than weak.
+To compare Overgive fairly against a single direct LLM call, the baseline prompt receives the exact same rules, test product, allowed events, step limit and question. It states every arithmetic rule explicitly (minor units, floor rounding for percents, caps, `minPrice`, `maxUses`, directional `blockedBy`, and strict `< floor` leak inequality) so the baseline is serious rather than weak.
 
 ## Settings
 - **Provider:** Anthropic Claude Messages API (`@anthropic-ai/sdk`)

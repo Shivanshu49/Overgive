@@ -11,9 +11,10 @@ The owner or operations person of an online shop, in any country. This person
 knows orders, offers and agent instructions, but does not write code.
 
 ## Promise
-> Crossfire tests your AI agents before launch, and finds how agents that each
-> obey their own rules can lose money together. It also shows where past
-> discounts, refunds and credits already did.
+> Find where your AI agents give away too much, together. Overgive tests your
+> AI agents before launch, and finds how agents that each obey their own rules
+> can lose money together. It also shows where past discounts, refunds and
+> credits already did.
 
 ## Two parts, one engine
 1. **Agent test (main):** read agent instructions, let the user confirm the

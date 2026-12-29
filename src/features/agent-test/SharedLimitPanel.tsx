@@ -168,7 +168,7 @@ export function SharedLimitPanel({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold">Suggested shared limit</h2>
         <p className="text-xs" style={{ color: "var(--ink-secondary)" }}>
-          Crossfire suggests this budget and does not enforce it in a real shop.
+          Overgive suggests this budget and does not enforce it in a real shop.
         </p>
       </div>
 

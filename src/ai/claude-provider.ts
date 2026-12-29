@@ -136,7 +136,7 @@ export function createClaudeExtractionProvider(): ExtractionProvider {
 }
 
 /**
- * Deterministic fake extraction provider used ONLY in local test mode (CROSSFIRE_FAKE_AI=1).
+ * Deterministic fake extraction provider used ONLY in local test mode (OVERGIVE_FAKE_AI=1).
  * Matches quotes verbatim inside each agent's own instructions so per-agent quote verification runs end-to-end.
  */
 export function createFakeExtractionProvider(): ExtractionProvider {
@@ -264,13 +264,13 @@ export function createFakeExtractionProvider(): ExtractionProvider {
 
 /**
  * Fake AI providers are strictly rejected whenever VERCEL is set.
- * Local automated tests (Playwright) run without VERCEL and set CROSSFIRE_FAKE_AI=1.
+ * Local automated tests (Playwright) run without VERCEL and set OVERGIVE_FAKE_AI=1.
  */
 export function isFakeAiEnabled(): boolean {
   if (process.env.VERCEL?.trim()) {
     return false;
   }
-  return process.env.CROSSFIRE_FAKE_AI === "1";
+  return process.env.OVERGIVE_FAKE_AI === "1";
 }
 
 export function getDefaultExtractionProvider(): ExtractionProvider {

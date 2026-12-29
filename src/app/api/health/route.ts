@@ -7,7 +7,7 @@ export function GET(): NextResponse {
   return NextResponse.json(
     {
       ok: true,
-      service: "crossfire",
+      service: "overgive",
     },
     { status: 200 },
   );

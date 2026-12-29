@@ -1,5 +1,5 @@
 {
-  "note": "20 open benchmark rule sets (10 leak, 10 no-leak within 6 steps) for Stage 5.1. The remaining 10 closed sets (5 leak, 5 no-leak) must be authored separately by another person (Task 5.2). All amounts are integer minor units. Hand-made labels are checked independently against brute-force search (Task 5.3), never against Crossfire search results.",
+  "note": "20 open benchmark rule sets (10 leak, 10 no-leak within 6 steps) for Stage 5.1. The remaining 10 closed sets (5 leak, 5 no-leak) must be authored separately by another person (Task 5.2). All amounts are integer minor units. Hand-made labels are checked independently against brute-force search (Task 5.3), never against Overgive search results.",
   "split": "open",
   "count": 20,
   "sets": [

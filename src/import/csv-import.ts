@@ -195,7 +195,7 @@ function detectUnknownAndPii(
       piiWarnings.push({
         file,
         column: header,
-        message: `Column "${header}" in ${file}.csv looks like personal customer data. Remove personal columns before using this file. Crossfire ignored it and did not display its values.`,
+        message: `Column "${header}" in ${file}.csv looks like personal customer data. Remove personal columns before using this file. Overgive ignored it and did not display its values.`,
       });
     }
   }

@@ -12,7 +12,7 @@ Status: **WAITING FOR USER** — never deploy without explicit user approval.
    - `UPSTASH_REDIS_REST_URL=<upstash-url>`
    - `UPSTASH_REDIS_REST_TOKEN=<upstash-token>`
    - Optional: `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` (session replay stays off; merchant/rule scrubbing is enabled)
-3. Ensure `CROSSFIRE_FAKE_AI` is NOT set in production.
+3. Ensure `OVERGIVE_FAKE_AI` is NOT set in production.
 
 ## 2. Final local verification before pushing or deploying
 ```bash
@@ -22,7 +22,7 @@ npm run test:e2e
 ```
 
 ## 3. Post-deploy verification (private window and phone)
-1. Check `GET https://<your-domain>/api/health` returns `200` and `{"ok":true,"service":"crossfire"}`.
+1. Check `GET https://<your-domain>/api/health` returns `200` and `{"ok":true,"service":"overgive"}`.
 2. Open `https://<your-domain>/` in a private browser window on desktop and on a phone:
    - Click **Test sample agents** -> confirm loss path, shared budget (₹150.00) and Example run load in 1 click.
    - Click **Check past orders** -> **Load sample data** -> confirm `₹150.01 lost across 3 orders because giveaways combined.` loads in 2 clicks with zero network requests containing order data.

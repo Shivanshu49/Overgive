@@ -6,13 +6,13 @@ export default function HomePage() {
       <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12">
         <section className="lg:col-span-7">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-            Test how separate AI agents combine into a loss before launch
+            Find where your AI agents give away too much, together.
           </h1>
           <p
             className="mt-4 max-w-xl text-base sm:text-lg"
             style={{ color: "var(--ink-secondary)" }}
           >
-            Crossfire checks your discount, refund and support credit rules together, finds the shortest and largest loss paths, and suggests one shared order budget.
+            Overgive checks your discount, refund and support credit rules together, finds the shortest and largest loss paths, and suggests one shared order budget.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">

@@ -1,6 +1,6 @@
 # Rollback Steps
 
-Use these steps if a production deployment of Crossfire causes errors or unexpected API spend.
+Use these steps if a production deployment of Overgive causes errors or unexpected API spend.
 
 ## 1. Stop live AI spend immediately (under 30 seconds)
 1. Open the Vercel project environment settings.
@@ -8,9 +8,9 @@ Use these steps if a production deployment of Crossfire causes errors or unexpec
 3. Redeploy or promote the last healthy build. Live AI routes immediately return HTTP `503` while the sample agent test, rule form, shared limit and past-order leak report keep working locally in the browser.
 
 ## 2. Roll back the deployment on Vercel
-1. Open the Vercel Deployments list for Crossfire.
+1. Open the Vercel Deployments list for Overgive.
 2. Find the previous passing deployment and select **Instant Rollback**.
-3. Verify `GET /api/health` returns `{"ok":true,"service":"crossfire"}` with HTTP `200`.
+3. Verify `GET /api/health` returns `{"ok":true,"service":"overgive"}` with HTTP `200`.
 4. Open `/` in a private browser window and confirm "Test sample agents" opens the loss path in one click.
 
 ## 3. Roll back in Git (local verification tested)

@@ -14,7 +14,7 @@ makes no AI call. Show "Check past orders" only from Stage 4 (task 4.2).
 3. **Loss path:** the steps, with the profit after each step.
 4. **Agent replay:** "leak occurred in X of 10 runs", including 0.
 5. **Shared limit:** the suggested budget, the new search result and each
-   giveaway that the budget reduces in the normal examples. Say that Crossfire
+   giveaway that the budget reduces in the normal examples. Say that Overgive
    suggests the budget and does not enforce it.
 
 "Loss path" is the feature name in these documents. In the UI, say "loss" only

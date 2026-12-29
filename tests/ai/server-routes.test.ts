@@ -45,7 +45,7 @@ describe("Fix 6: server route hardening and single-run replay", () => {
 
   it("checks Claude configuration BEFORE consuming rate-limit quota on both routes", async () => {
     vi.stubEnv("VERCEL", "1");
-    vi.stubEnv("CROSSFIRE_FAKE_AI", "");
+    vi.stubEnv("OVERGIVE_FAKE_AI", "");
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     vi.stubEnv("ANTHROPIC_SPENDING_LIMIT_CONFIRMED", "false");
     vi.stubEnv("ANTHROPIC_MODEL", "");

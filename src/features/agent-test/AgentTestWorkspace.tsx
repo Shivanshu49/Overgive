@@ -213,7 +213,7 @@ export function AgentTestWorkspace({
             Complete rules for sources from your leak report
           </h2>
           <p className="mt-1 text-sm" style={{ color: "var(--ink-secondary)" }}>
-            Crossfire filled in only the source names from your selected leak group. Enter the amount and trigger event for each source below — Crossfire does not guess amounts or events.
+            Overgive filled in only the source names from your selected leak group. Enter the amount and trigger event for each source below — Overgive does not guess amounts or events.
           </p>
 
           <div className="mt-4 space-y-4">

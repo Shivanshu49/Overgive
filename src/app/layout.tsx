@@ -9,23 +9,22 @@ const siteUrl =
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Crossfire — Pre-launch AI agent giveaway test",
-    template: "%s | Crossfire",
+    default: "Overgive — Find where your AI agents give away too much, together.",
+    template: "%s | Overgive",
   },
   description:
-    "Crossfire tests AI agents before launch and finds how agents that each obey their own rules can lose money together.",
+    "Find where your AI agents give away too much, together. Test discount, refund and support credit rules before launch, and check past orders locally in your browser.",
   openGraph: {
-    title: "Crossfire — Pre-launch AI agent giveaway test",
+    title: "Overgive — Pre-launch AI agent giveaway test",
     description:
-      "Find how discount, refund and support credit rules combine into a loss before launch, and check past orders locally in your browser.",
+      "Find where your AI agents give away too much, together. Test discount, refund and support credit rules before launch, and check past orders locally in your browser.",
     type: "website",
-    siteName: "Crossfire",
+    siteName: "Overgive",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Crossfire — Pre-launch AI agent giveaway test",
-    description:
-      "Find how discount, refund and support credit rules combine into a loss before launch.",
+    title: "Overgive — Pre-launch AI agent giveaway test",
+    description: "Find where your AI agents give away too much, together.",
   },
 };
 
@@ -57,7 +56,7 @@ export default function RootLayout({
               className="inline-flex min-h-[44px] items-center text-base font-semibold tracking-tight"
               style={{ color: "var(--ink-primary)" }}
             >
-              Crossfire
+              Overgive
             </Link>
             <nav aria-label="Primary" className="flex items-center gap-2">
               <Link href="/agent-test" className="cf-btn cf-btn-ghost text-sm">

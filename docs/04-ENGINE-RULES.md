@@ -127,7 +127,7 @@ Never return "safe". If the search stopped early, a found leak is still real,
 but `largest` is only the largest found so far.
 
 ## Shared limit
-Crossfire suggests one budget for each order. It does not enforce it in a real
+Overgive suggests one budget for each order. It does not enforce it in a real
 shop.
 
 Refunds must be paid in full. Discounts and used credits can be limited. The

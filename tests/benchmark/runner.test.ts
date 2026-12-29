@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   type BenchmarkCase,
   evaluateBaselineSplit,
-  evaluateCrossfireSearchSplit,
+  evaluateOvergiveSearchSplit,
 } from "@/ai/benchmark-runner";
 
 describe("Stage 5.5 benchmark runner and metrics", () => {
@@ -16,8 +16,8 @@ describe("Stage 5.5 benchmark runner and metrics", () => {
     JSON.parse(fs.readFileSync(openPath, "utf8")) as { sets: BenchmarkCase[] }
   ).sets;
 
-  it("measures Crossfire deterministic search accuracy cleanly on the 20 open sets", () => {
-    const summary = evaluateCrossfireSearchSplit("open", openCases);
+  it("measures Overgive deterministic search accuracy cleanly on the 20 open sets", () => {
+    const summary = evaluateOvergiveSearchSplit("open", openCases);
     expect(summary.split).toBe("open");
     expect(summary.metrics.totalEvaluations).toBe(20);
     expect(summary.metrics.tp).toBe(10);

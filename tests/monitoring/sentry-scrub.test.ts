@@ -56,7 +56,7 @@ describe("Stage 5.7 strict allowlist Sentry scrubbing", () => {
     ];
 
     const rawEvent = {
-      release: "crossfire@0.1.0",
+      release: "overgive@0.1.0",
       environment: "production",
       message: "Failed on order ORD-MSG-001",
       logentry: {
@@ -67,7 +67,7 @@ describe("Stage 5.7 strict allowlist Sentry scrubbing", () => {
       extra: { csvRow: "ORD-EXTRA-005,1000,750" },
       tags: { order_id: "ORD-TAG-006" },
       request: {
-        url: "https://crossfire.app/leak-report?id=ORD-REQ-URL-007#sources=ORD-REQ-HASH-008",
+        url: "https://overgive.app/leak-report?id=ORD-REQ-URL-007#sources=ORD-REQ-HASH-008",
         data: { order: "ORD-REQ-BODY-009" },
         headers: { authorization: "Bearer ORD-HEADER-010" },
         cookies: { sid: "ORD-COOKIE-011" },
@@ -94,7 +94,7 @@ describe("Stage 5.7 strict allowlist Sentry scrubbing", () => {
               frames: [
                 {
                   filename:
-                    "https://crossfire.app/src/engine/classify.ts?q=ORD-FRAME-QUERY-021#ORD-FRAME-HASH-022",
+                    "https://overgive.app/src/engine/classify.ts?q=ORD-FRAME-QUERY-021#ORD-FRAME-HASH-022",
                   lineno: 54,
                   colno: 12,
                   function: "classifyOrder",
@@ -161,7 +161,7 @@ describe("Stage 5.7 strict allowlist Sentry scrubbing", () => {
       "exception",
       "release",
     ]);
-    expect(scrubbed.release).toBe("crossfire@0.1.0");
+    expect(scrubbed.release).toBe("overgive@0.1.0");
     expect(scrubbed.environment).toBe("production");
     expect(scrubbed.exception).toEqual({
       values: [
@@ -170,7 +170,7 @@ describe("Stage 5.7 strict allowlist Sentry scrubbing", () => {
           stacktrace: {
             frames: [
               {
-                filename: "https://crossfire.app/src/engine/classify.ts",
+                filename: "https://overgive.app/src/engine/classify.ts",
                 lineno: 54,
               },
             ],

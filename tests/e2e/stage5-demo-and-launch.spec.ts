@@ -52,7 +52,7 @@ test.describe("Stage 5.8: Demo reliability, security headers and launch pages", 
 
     const health = await request.get("/api/health");
     expect(health.status()).toBe(200);
-    expect(await health.json()).toEqual({ ok: true, service: "crossfire" });
+    expect(await health.json()).toEqual({ ok: true, service: "overgive" });
 
     const robots = await request.get("/robots.txt");
     expect(robots.status()).toBe(200);

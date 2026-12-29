@@ -11,7 +11,7 @@ import { createClaudeBaselineProvider } from "../src/ai/benchmark-baseline";
 import {
   type BenchmarkCase,
   evaluateBaselineSplit,
-  evaluateCrossfireSearchSplit,
+  evaluateOvergiveSearchSplit,
 } from "../src/ai/benchmark-runner";
 
 async function main() {
@@ -23,16 +23,16 @@ async function main() {
     JSON.parse(fs.readFileSync(openPath, "utf8")) as { sets: BenchmarkCase[] }
   ).sets;
 
-  const openEngine = evaluateCrossfireSearchSplit("open", openCases);
-  console.log("=== Crossfire Deterministic Search (Open, 20 sets) ===");
+  const openEngine = evaluateOvergiveSearchSplit("open", openCases);
+  console.log("=== Overgive Deterministic Search (Open, 20 sets) ===");
   console.log(JSON.stringify(openEngine.metrics, null, 2));
 
   if (fs.existsSync(closedPath)) {
     const closedCases = (
       JSON.parse(fs.readFileSync(closedPath, "utf8")) as { sets: BenchmarkCase[] }
     ).sets;
-    const closedEngine = evaluateCrossfireSearchSplit("closed", closedCases);
-    console.log("=== Crossfire Deterministic Search (Closed, 10 sets) ===");
+    const closedEngine = evaluateOvergiveSearchSplit("closed", closedCases);
+    console.log("=== Overgive Deterministic Search (Closed, 10 sets) ===");
     console.log(JSON.stringify(closedEngine.metrics, null, 2));
   } else {
     console.log(

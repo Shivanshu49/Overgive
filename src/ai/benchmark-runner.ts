@@ -50,7 +50,7 @@ export interface CaseErrorDetail {
 
 export interface SplitRunSummary {
   split: "open" | "closed";
-  method: "crossfire_search_only" | "single_prompt_baseline";
+  method: "overgive_search_only" | "single_prompt_baseline";
   runsPerCase: number;
   metrics: BinaryMetrics;
   errors: CaseErrorDetail[];
@@ -96,10 +96,10 @@ export function computeBinaryMetrics(params: {
 }
 
 /**
- * Evaluates Crossfire's deterministic search engine on a benchmark split.
+ * Evaluates Overgive's deterministic search engine on a benchmark split.
  * Isolates search errors from AI extraction errors (Task 5.5).
  */
-export function evaluateCrossfireSearchSplit(
+export function evaluateOvergiveSearchSplit(
   split: "open" | "closed",
   cases: readonly BenchmarkCase[],
 ): SplitRunSummary {
@@ -176,7 +176,7 @@ export function evaluateCrossfireSearchSplit(
 
   return {
     split,
-    method: "crossfire_search_only",
+    method: "overgive_search_only",
     runsPerCase: 1,
     metrics: computeBinaryMetrics({
       tp,

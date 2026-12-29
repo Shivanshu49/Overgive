@@ -36,15 +36,15 @@ const REPLAY_BODY = {
   runNumber: 1,
 };
 
-describe("Fix 5: reject CROSSFIRE_FAKE_AI whenever VERCEL is set", () => {
+describe("Fix 5: reject OVERGIVE_FAKE_AI whenever VERCEL is set", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it("rejects CROSSFIRE_FAKE_AI on Vercel and fails closed with HTTP 503", async () => {
+  it("rejects OVERGIVE_FAKE_AI on Vercel and fails closed with HTTP 503", async () => {
     vi.stubEnv("VERCEL", "1");
     vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("CROSSFIRE_FAKE_AI", "1");
+    vi.stubEnv("OVERGIVE_FAKE_AI", "1");
     vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
     vi.stubEnv("ANTHROPIC_API_KEY", "");
@@ -76,10 +76,10 @@ describe("Fix 5: reject CROSSFIRE_FAKE_AI whenever VERCEL is set", () => {
     expect(replayRes.body.ok).toBe(false);
   });
 
-  it("allows CROSSFIRE_FAKE_AI locally when VERCEL is unset so Playwright tests work", async () => {
+  it("allows OVERGIVE_FAKE_AI locally when VERCEL is unset so Playwright tests work", async () => {
     vi.stubEnv("VERCEL", "");
     vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("CROSSFIRE_FAKE_AI", "1");
+    vi.stubEnv("OVERGIVE_FAKE_AI", "1");
     vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
 

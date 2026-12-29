@@ -24,7 +24,7 @@ export default defineConfig({
     timeout: 60_000,
     env: {
       ...process.env,
-      CROSSFIRE_FAKE_AI: "1",
+      OVERGIVE_FAKE_AI: "1",
     },
   },
 });

@@ -11,7 +11,7 @@ live AI runs, Upstash/Sentry/Vercel accounts, deployment, video recording) as
 - [ ] **5.2 Separate authors.** Ask another person to write 10 of the 30. Keep
   them closed until the code is final. Record this process.
 - [x] **5.3 Labels.** Set labels by hand and check them with the separate
-  brute-force code. Do not use Crossfire results as labels.
+  brute-force code. Do not use Overgive results as labels.
 - [x] **5.4 Baseline.** Give one AI prompt the same rules, product, events, step
   limit and question. Publish the prompt, model and settings. Use a serious
   prompt, not a weak one.

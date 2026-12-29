@@ -1,8 +1,6 @@
-# Agent instructions: Crossfire
+# Agent instructions: Overgive
 
-Crossfire tests AI agents before launch. It finds how agents that each obey
-their own rules can lose money together. A smaller second part shows online
-shops where past discounts, refunds and credits lost money together.
+Overgive tests AI agents before launch. Find where your AI agents give away too much, together. It finds how agents that each obey their own rules can lose money together. A smaller second part shows online shops where past discounts, refunds and credits lost money together.
 
 ## Read in this order
 1. `PROGRESS.md`: current stage and next task
@@ -50,7 +48,7 @@ route, a dependency or a deployment.
 - Never drop a bad input row silently.
 - Never log, store or send the contents of a merchant's file.
 - Never say "safe" or "no leaks possible". Report the limit of the check.
-- Never write that Crossfire is the first or only tool of its kind.
+- Never write that Overgive is the first or only tool of its kind.
 - Never state a benchmark result, live replay result or owner feedback that was
   not measured in this repo. Label the sample run "Example run" until a real
   run is recorded.
