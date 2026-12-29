@@ -653,18 +653,20 @@ export function AgentTestWorkspace({
             price={price}
             cost={cost}
           />
-          <ScrollReveal delayMs={0}>
-            <ReadingsComparisonPanel
-              currency={currency}
-              price={price}
-              cost={cost}
-              floor={floor}
-              maxSteps={maxSteps}
-              events={events}
-              rules={rules}
-              unclearRules={unclearRules}
-            />
-          </ScrollReveal>
+          {unclearRules.length > 0 && (
+            <ScrollReveal delayMs={0}>
+              <ReadingsComparisonPanel
+                currency={currency}
+                price={price}
+                cost={cost}
+                floor={floor}
+                maxSteps={maxSteps}
+                events={events}
+                rules={rules}
+                unclearRules={unclearRules}
+              />
+            </ScrollReveal>
+          )}
           <ScrollReveal delayMs={35}>
             <SharedLimitPanel
               currency={currency}

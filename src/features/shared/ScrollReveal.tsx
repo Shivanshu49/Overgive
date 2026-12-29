@@ -9,12 +9,12 @@ export interface ScrollRevealProps {
   delayMs?: number;
 }
 
-const SAFETY_REVEAL_MS = 1800;
+const SAFETY_REVEAL_MS = 550;
 
 /**
  * Reveals below-the-fold sections once on scroll using GPU-only transform + opacity.
- * Defaults to visible in SSR, when JS is off, when above the fold, or under prefers-reduced-motion.
- * A safety timer and passive scroll check guarantee elements never stay stuck at opacity: 0.
+ * Defaults to visible in SSR, when JS is off, when in or above the viewport, or under prefers-reduced-motion.
+ * Uses threshold: 0, scroll/resize/rAF checks, and a 550ms safety fallback so elements never stick hidden.
  */
 export function ScrollReveal({
   children,
@@ -38,8 +38,11 @@ export function ScrollReveal({
       return;
     }
 
-    const rect = el.getBoundingClientRect();
-    if (rect.top <= window.innerHeight * 0.96) {
+    const isAtOrAboveFold = () =>
+      el.getBoundingClientRect().top <= window.innerHeight;
+
+    // Reveal immediately on mount if already visible or already scrolled past (e.g. dynamic chunk mount).
+    if (isAtOrAboveFold()) {
       el.setAttribute("data-reveal", "visible");
       return;
     }
@@ -48,6 +51,7 @@ export function ScrollReveal({
 
     let revealed = false;
     let safetyTimer: number | null = null;
+    let rafId: number | null = null;
     let observer: IntersectionObserver | null = null;
 
     const reveal = () => {
@@ -58,6 +62,11 @@ export function ScrollReveal({
       el.setAttribute("data-reveal", "visible");
       observer?.disconnect();
       window.removeEventListener("scroll", checkInView);
+      window.removeEventListener("resize", checkInView);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
       if (safetyTimer !== null) {
         window.clearTimeout(safetyTimer);
         safetyTimer = null;
@@ -65,8 +74,7 @@ export function ScrollReveal({
     };
 
     const checkInView = () => {
-      const current = el.getBoundingClientRect();
-      if (current.top <= window.innerHeight + 40) {
+      if (el.getBoundingClientRect().top <= window.innerHeight) {
         reveal();
       }
     };
@@ -74,22 +82,31 @@ export function ScrollReveal({
     observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting || entry.boundingClientRect.top <= window.innerHeight + 40) {
+          if (
+            entry.isIntersecting ||
+            entry.boundingClientRect.top <= window.innerHeight
+          ) {
             reveal();
             break;
           }
         }
       },
-      { threshold: 0.01, rootMargin: "40px 0px" },
+      { threshold: 0, rootMargin: "40px 0px" },
     );
     observer.observe(el);
 
     window.addEventListener("scroll", checkInView, { passive: true });
+    window.addEventListener("resize", checkInView, { passive: true });
+    rafId = window.requestAnimationFrame(checkInView);
     safetyTimer = window.setTimeout(reveal, SAFETY_REVEAL_MS);
 
     return () => {
       observer?.disconnect();
       window.removeEventListener("scroll", checkInView);
+      window.removeEventListener("resize", checkInView);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
       if (safetyTimer !== null) {
         window.clearTimeout(safetyTimer);
       }

@@ -114,14 +114,25 @@ test.describe("Stage 5.8: Demo reliability, security headers and launch pages", 
     await page.setViewportSize({ width: 1440, height: 800 });
     await expect(stickyBar).toBeVisible();
 
-    await page.getByTestId("agent-replay-panel").scrollIntoViewIfNeeded();
-    await expect(page.getByTestId("shared-limit-panel")).toHaveCSS("opacity", "1");
-    await expect(page.getByTestId("agent-replay-panel")).toHaveCSS("opacity", "1");
+    // Ensure dynamic lower panels have finished loading before scrolling through content
+    const sharedLimitPanel = page.getByTestId("shared-limit-panel");
+    const replayPanel = page.getByTestId("agent-replay-panel");
+    await expect(sharedLimitPanel).toBeVisible();
+    await expect(replayPanel).toBeVisible();
 
-    const stuckHidden = await page
-      .locator('.cf-scroll-reveal[data-reveal="hidden"]')
-      .count();
-    expect(stuckHidden).toBe(0);
+    await sharedLimitPanel.scrollIntoViewIfNeeded();
+    await replayPanel.scrollIntoViewIfNeeded();
+
+    // Auto-retrying assertions on the actual .cf-scroll-reveal wrappers
+    await expect(
+      page.locator('.cf-scroll-reveal[data-reveal="hidden"]'),
+    ).toHaveCount(0);
+    await expect(
+      page.locator(".cf-scroll-reveal", { has: sharedLimitPanel }),
+    ).toHaveCSS("opacity", "1");
+    await expect(
+      page.locator(".cf-scroll-reveal", { has: replayPanel }),
+    ).toHaveCSS("opacity", "1");
 
     expect(remoteFontRequests).toEqual([]);
     expect(localWoff2Requests.length).toBeGreaterThan(0);
