@@ -81,8 +81,8 @@ const searchCaseArb = fc
   });
 
 describe("Stage 2 independent brute-force property test", () => {
-  it("searchLossPaths agrees with independent brute-force search across 600 generated cases", () => {
-    fc.assert(
+  it("searchLossPaths agrees with independent brute-force search across 600 generated cases", async () => {
+    await fc.assert(
       fc.property(searchCaseArb, (testCase) => {
         const engineResult = searchLossPaths(
           {

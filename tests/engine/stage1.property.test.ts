@@ -107,13 +107,22 @@ function generateCombinedLeakOrderArb(maxGiveaways: number) {
       return { order, giveaways, floor: d.floor };
     })
     .filter(({ order, giveaways, floor }) => {
-      const classified = classifyOrder(order, giveaways, floor);
-      return classified.status === "COMBINED_LEAK";
+      const base = order.price - order.cost;
+      const margin = base - floor;
+      const sum = giveaways.reduce((acc, g) => acc + g.amount, 0);
+      return (
+        base >= floor &&
+        !order.itemReturned &&
+        !order.incompleteData &&
+        sum <= order.price &&
+        sum > margin &&
+        giveaways.every((g) => g.amount <= margin)
+      );
     });
 }
 
 describe("Stage 1 property tests", () => {
-  it("changing input order does not change the report (500+ runs)", () => {
+  it("changing input order does not change the report (500+ runs)", async () => {
     const datasetArb = fc
       .record({
         floor: fc.integer({ min: -5_000, max: 50_000 }),
@@ -188,7 +197,7 @@ describe("Stage 1 property tests", () => {
       return copy;
     }
 
-    fc.assert(
+    await fc.assert(
       fc.property(datasetArb, ({ orders, giveaways, floor, orderSeed, giveawaySeed }) => {
         const reportA = buildReport(orders, giveaways, floor);
         const shuffledOrders = deterministicShuffle(orders, orderSeed);
@@ -200,8 +209,8 @@ describe("Stage 1 property tests", () => {
     );
   });
 
-  it("profit + sum(giveaways) = price - cost (500+ runs)", () => {
-    fc.assert(
+  it("profit + sum(giveaways) = price - cost (500+ runs)", async () => {
+    await fc.assert(
       fc.property(generateOrderWithGiveawaysArb(10), ({ order, giveaways, floor }) => {
         const result = classifyOrder(order, giveaways, floor);
         const giveawaySum = giveaways.reduce((acc, g) => acc + g.amount, 0);
@@ -211,8 +220,8 @@ describe("Stage 1 property tests", () => {
     );
   });
 
-  it("one more giveaway never increases profit (500+ runs)", () => {
-    fc.assert(
+  it("one more giveaway never increases profit (500+ runs)", async () => {
+    await fc.assert(
       fc.property(
         generateOrderWithGiveawaysArb(8),
         fc.integer({ min: 1, max: 100_000 }),
@@ -234,8 +243,8 @@ describe("Stage 1 property tests", () => {
     );
   });
 
-  it("smallest cause goes below floor, and without its smallest item it does not (500+ runs)", () => {
-    fc.assert(
+  it("smallest cause goes below floor, and without its smallest item it does not (500+ runs)", async () => {
+    await fc.assert(
       fc.property(generateCombinedLeakOrderArb(8), ({ order, giveaways, floor }) => {
         const classified = classifyOrder(order, giveaways, floor);
         expect(classified.status).toBe("COMBINED_LEAK");
@@ -262,8 +271,8 @@ describe("Stage 1 property tests", () => {
     );
   });
 
-  it("smallest-cause size matches brute-force search of all subsets up to 8 giveaways (500+ runs)", () => {
-    fc.assert(
+  it("smallest-cause size matches brute-force search of all subsets up to 8 giveaways (500+ runs)", async () => {
+    await fc.assert(
       fc.property(generateCombinedLeakOrderArb(8), ({ order, giveaways, floor }) => {
         const classified = classifyOrder(order, giveaways, floor);
         expect(classified.status).toBe("COMBINED_LEAK");

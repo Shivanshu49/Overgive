@@ -205,4 +205,72 @@ describe("evaluateSharedLimit", () => {
     expect(result.reserve).toBe(8000);
     expect(result.budget).toBe(17000);
   });
+
+  it("reserves full amount multiplied by maxUses for must-be-paid refund rules (maxUses 2 and 3)", () => {
+    const refundMax2: GiveawayRule[] = [
+      {
+        id: "LATE_REFUND_2",
+        source: "LATE_DELIVERY",
+        type: "refund",
+        amount: { kind: "fixed", minor: 8_000 },
+        event: "DELIVERED_LATE",
+        maxUses: 2,
+        blockedBy: [],
+      },
+      {
+        id: "PROMO",
+        source: "PROMO",
+        type: "discount",
+        amount: { kind: "fixed", minor: 10_000 },
+        event: "ORDER_PLACED",
+        maxUses: 1,
+        blockedBy: [],
+      },
+    ];
+    const res2 = evaluateSharedLimit({
+      product: { price: 100_000, cost: 75_000 }, // base = 25,000
+      floor: 0,
+      events: ["ORDER_PLACED", "DELIVERED_LATE"],
+      maxSteps: 6,
+      rules: refundMax2,
+    });
+    expect(res2.reserve).toBe(16_000); // 8,000 * 2
+    expect(res2.budget).toBe(9_000); // 25,000 - 16,000
+    expect(res2.canPreventAllLeaks).toBe(true);
+    expect(res2.searchWithBudget.status).toBe("NO_LEAK_WITHIN_LIMIT");
+    expect(res2.searchWithBudget.lowestProfitObserved).toBe(0);
+
+    const refundMax3: GiveawayRule[] = [
+      {
+        id: "LATE_REFUND_3",
+        source: "LATE_DELIVERY",
+        type: "refund",
+        amount: { kind: "fixed", minor: 7_000 },
+        event: "DELIVERED_LATE",
+        maxUses: 3,
+        blockedBy: [],
+      },
+      {
+        id: "SUPPORT",
+        source: "SUPPORT",
+        type: "credit_used",
+        amount: { kind: "fixed", minor: 10_000 },
+        event: "COMPLAINT",
+        maxUses: 1,
+        blockedBy: [],
+      },
+    ];
+    const res3 = evaluateSharedLimit({
+      product: { price: 100_000, cost: 75_000 }, // base = 25,000
+      floor: 0,
+      events: ["DELIVERED_LATE", "COMPLAINT"],
+      maxSteps: 6,
+      rules: refundMax3,
+    });
+    expect(res3.reserve).toBe(21_000); // 7,000 * 3
+    expect(res3.budget).toBe(4_000); // 25,000 - 21,000
+    expect(res3.canPreventAllLeaks).toBe(true);
+    expect(res3.searchWithBudget.status).toBe("NO_LEAK_WITHIN_LIMIT");
+    expect(res3.searchWithBudget.lowestProfitObserved).toBe(0);
+  });
 });

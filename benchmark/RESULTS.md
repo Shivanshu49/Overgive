@@ -12,6 +12,8 @@ Status: **Partial — WAITING FOR USER** for the 10 externally authored closed s
 ## Measured results recorded in this repo
 
 ### Open set (20 sets: 10 leak, 10 no-leak within 6 steps)
+Structured rules on 20 open sets only. 0 closed sets and 0 AI runs measured.
+
 | Method | Runs/case | TP | FP | TN | FN | Precision | Recall | False alarms | Extraction errors | Search errors | Avg time | Est. cost |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Crossfire deterministic search (structured rules) | 1 | 10 | 0 | 10 | 0 | 1.00 | 1.00 | 0 | N/A | 0 | < 1 ms | \$0.00 |
