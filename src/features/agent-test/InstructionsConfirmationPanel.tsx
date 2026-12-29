@@ -6,9 +6,9 @@ import {
   type ExtractedRule,
   MAX_AGENTS_COUNT,
   MAX_INSTRUCTION_CHARS,
+  type RejectedExtractedRule,
   totalAgentInstructionChars,
-} from "@/ai/extraction-schema";
-import type { RejectedExtractedRule } from "@/ai/quote-check";
+} from "@/shared/agent-types";
 import { type Currency, formatMoney } from "@/engine/money";
 import type { GiveawayRule } from "@/engine/rules";
 import { CheckIcon } from "@/features/shared/MotionIcons";

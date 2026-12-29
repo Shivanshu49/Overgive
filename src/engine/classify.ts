@@ -1,3 +1,4 @@
+import { toSafeMinorNumber } from "./money";
 import type {
   ClassifiedOrder,
   GiveawayInput,
@@ -28,12 +29,14 @@ export function findSmallestCause(
     return compareText(a.giveawayId, b.giveawayId);
   });
 
+  const baseBig = BigInt(base);
+  const floorBig = BigInt(floor);
   const cause: string[] = [];
-  let sum = 0;
+  let sumBig = 0n;
   for (const giveaway of sorted) {
     cause.push(giveaway.giveawayId);
-    sum += giveaway.amount;
-    if (base - sum < floor) {
+    sumBig += BigInt(giveaway.amount);
+    if (baseBig - sumBig < floorBig) {
       break;
     }
   }
@@ -49,18 +52,22 @@ export function classifyOrder(
   assertSafeInt(order.cost, "cost");
   assertSafeInt(floor, "floor");
 
-  let giveawayTotal = 0;
+  const priceBig = BigInt(order.price);
+  const costBig = BigInt(order.cost);
+  const floorBig = BigInt(floor);
+
+  let giveawayTotalBig = 0n;
   for (const g of giveaways) {
     assertSafeInt(g.amount, "giveaway amount");
-    giveawayTotal += g.amount;
+    giveawayTotalBig += BigInt(g.amount);
   }
 
-  const base = order.price - order.cost;
-  const profit = base - giveawayTotal;
+  const baseBig = priceBig - costBig;
+  const profitBig = baseBig - giveawayTotalBig;
 
   let status: OrderStatus;
   let reviewReason: ReviewReason | null = null;
-  let leakAmount: number | null = null;
+  let leakAmountBig: bigint | null = null;
   let smallestCause: string[] | null = null;
 
   if (order.incompleteData === true) {
@@ -69,21 +76,21 @@ export function classifyOrder(
   } else if (order.itemReturned) {
     status = "NEEDS_REVIEW";
     reviewReason = "ITEM_RETURNED";
-  } else if (giveawayTotal > order.price) {
+  } else if (giveawayTotalBig > priceBig) {
     status = "NEEDS_REVIEW";
     reviewReason = "GIVEAWAYS_EXCEED_PRICE";
-  } else if (base < floor) {
+  } else if (baseBig < floorBig) {
     status = "BASE_LOSS";
-    leakAmount = floor - profit;
-  } else if (profit >= floor) {
+    leakAmountBig = floorBig - profitBig;
+  } else if (profitBig >= floorBig) {
     status = "OK";
-  } else if (giveaways.some((g) => base - g.amount < floor)) {
+  } else if (giveaways.some((g) => baseBig - BigInt(g.amount) < floorBig)) {
     status = "SINGLE_LEAK";
-    leakAmount = floor - profit;
+    leakAmountBig = floorBig - profitBig;
   } else {
     status = "COMBINED_LEAK";
-    leakAmount = floor - profit;
-    smallestCause = findSmallestCause(base, floor, giveaways);
+    leakAmountBig = floorBig - profitBig;
+    smallestCause = findSmallestCause(toSafeMinorNumber(baseBig), floor, giveaways);
   }
 
   const sortedGiveaways = [...giveaways].sort((a, b) =>
@@ -99,12 +106,12 @@ export function classifyOrder(
     cost: order.cost,
     itemReturned: order.itemReturned,
     giveaways: sortedGiveaways,
-    giveawayTotal,
-    base,
-    profit,
+    giveawayTotal: toSafeMinorNumber(giveawayTotalBig),
+    base: toSafeMinorNumber(baseBig),
+    profit: toSafeMinorNumber(profitBig),
     status,
     reviewReason,
-    leakAmount,
+    leakAmount: leakAmountBig === null ? null : toSafeMinorNumber(leakAmountBig),
     smallestCause,
   };
 }

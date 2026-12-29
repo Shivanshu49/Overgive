@@ -1,4 +1,4 @@
-import type { AgentInstructionInput } from "@/ai/extraction-schema";
+import type { AgentInstructionInput } from "@/shared/agent-types";
 import type { Currency } from "@/engine/money";
 import type { GiveawayRule } from "@/engine/rules";
 import type { ReviewableRule } from "./review-state";

@@ -1,3 +1,4 @@
+import { toSafeMinorNumber } from "./money";
 import {
   type GiveawayRule,
   type TestProduct,
@@ -66,12 +67,11 @@ export function simulateSequenceWithBudget(
   budget: number,
   name: string = ruleIds.join(" -> "),
 ): ExampleOutcome {
-  const base = context.product.price - context.product.cost;
   const byId = new Map(context.rules.map((r) => [r.id, r]));
 
-  let budgetLeft = budget;
-  let runningProfit = base;
-  let totalReduced = 0;
+  let budgetLeftBig = BigInt(budget);
+  let runningProfitBig = BigInt(context.product.price) - BigInt(context.product.cost);
+  let totalReducedBig = 0n;
   const steps: ExampleStepOutcome[] = [];
 
   for (const ruleId of ruleIds) {
@@ -80,26 +80,27 @@ export function simulateSequenceWithBudget(
       continue;
     }
     const nominalAmount = resolveRuleAmount(rule, context.product.price);
+    const nominalBig = BigInt(nominalAmount);
     const mustBePaid = isRuleMustBePaid(rule);
-    let actualAmount = nominalAmount;
-    let reducedBy = 0;
+    let actualBig = nominalBig;
+    let reducedByBig = 0n;
 
     if (!mustBePaid) {
-      actualAmount = Math.min(nominalAmount, budgetLeft);
-      reducedBy = nominalAmount - actualAmount;
-      budgetLeft -= actualAmount;
-      totalReduced += reducedBy;
+      actualBig = nominalBig < budgetLeftBig ? nominalBig : budgetLeftBig;
+      reducedByBig = nominalBig - actualBig;
+      budgetLeftBig -= actualBig;
+      totalReducedBig += reducedByBig;
     }
 
-    runningProfit -= actualAmount;
+    runningProfitBig -= actualBig;
     steps.push({
       ruleId: rule.id,
       source: rule.source,
       mustBePaid,
       nominalAmount,
-      actualAmount,
-      reducedBy,
-      profitAfter: runningProfit,
+      actualAmount: toSafeMinorNumber(actualBig),
+      reducedBy: toSafeMinorNumber(reducedByBig),
+      profitAfter: toSafeMinorNumber(runningProfitBig),
     });
   }
 
@@ -107,15 +108,30 @@ export function simulateSequenceWithBudget(
     name,
     ruleIds: [...ruleIds],
     steps,
-    finalProfit: runningProfit,
-    anyReduced: totalReduced > 0,
-    totalReduced,
+    finalProfit: toSafeMinorNumber(runningProfitBig),
+    anyReduced: totalReducedBig > 0n,
+    totalReduced: toSafeMinorNumber(totalReducedBig),
   };
 }
 
-export function evaluateSharedLimit(
-  input: SharedLimitInput,
-): SharedLimitResult {
+export interface SharedLimitPlan {
+  base: number;
+  floor: number;
+  margin: number;
+  reserve: number;
+  budget: number;
+  canPreventAllLeaks: boolean;
+  eligibleRules: GiveawayRule[];
+}
+
+/**
+ * Pure lightweight budget computation without running the BFS search.
+ * Used by UI components to compute budget and normal/custom example previews instantly
+ * while delegating the budgeted search to the search Web Worker.
+ */
+export function computeSharedLimitPlan(
+  input: Pick<SharedLimitInput, "product" | "floor" | "events" | "rules">,
+): SharedLimitPlan {
   const price = input.product.price;
   const cost = input.product.cost;
   const floor = input.floor ?? 0;
@@ -130,8 +146,9 @@ export function evaluateSharedLimit(
     throw new RangeError("floor must be a safe integer.");
   }
 
-  const base = price - cost;
-  const margin = base - floor;
+  const baseBig = BigInt(price) - BigInt(cost);
+  const floorBig = BigInt(floor);
+  const marginBig = baseBig - floorBig;
   const selectedEvents = new Set(input.events);
 
   const eligibleRules = [...input.rules]
@@ -146,23 +163,41 @@ export function evaluateSharedLimit(
     })
     .sort((a, b) => compareText(a.id, b.id));
 
-  let reserve = 0;
+  let reserveBig = 0n;
   for (const rule of eligibleRules) {
     if (isRuleMustBePaid(rule)) {
-      reserve += resolveRuleAmount(rule, price) * rule.maxUses;
+      reserveBig += BigInt(resolveRuleAmount(rule, price)) * BigInt(rule.maxUses);
     }
   }
 
-  const canPreventAllLeaks = base >= floor && reserve <= margin;
-  const budget = Math.max(0, margin - reserve);
+  const canPreventAllLeaks = baseBig >= floorBig && reserveBig <= marginBig;
+  const rawBudgetBig = marginBig - reserveBig;
+  const budgetBig = rawBudgetBig > 0n ? rawBudgetBig : 0n;
 
-  const searchWithBudget = searchLossPaths(input, { limitedBudget: budget });
+  return {
+    base: toSafeMinorNumber(baseBig),
+    floor,
+    margin: toSafeMinorNumber(marginBig),
+    reserve: toSafeMinorNumber(reserveBig),
+    budget: toSafeMinorNumber(budgetBig),
+    canPreventAllLeaks,
+    eligibleRules,
+  };
+}
 
-  const normalExamples: ExampleOutcome[] = eligibleRules.map((rule) =>
+export function evaluateSharedLimit(
+  input: SharedLimitInput,
+): SharedLimitResult {
+  const plan = computeSharedLimitPlan(input);
+  const searchWithBudget = searchLossPaths(input, {
+    limitedBudget: plan.budget,
+  });
+
+  const normalExamples: ExampleOutcome[] = plan.eligibleRules.map((rule) =>
     simulateSequenceWithBudget(
-      { product: input.product, floor, rules: input.rules },
+      { product: input.product, floor: plan.floor, rules: input.rules },
       [rule.id],
-      budget,
+      plan.budget,
       `${rule.id} alone`,
     ),
   );
@@ -173,20 +208,20 @@ export function evaluateSharedLimit(
   );
   const customExamples: ExampleOutcome[] = cappedCustom.map((ex) =>
     simulateSequenceWithBudget(
-      { product: input.product, floor, rules: input.rules },
+      { product: input.product, floor: plan.floor, rules: input.rules },
       ex.ruleIds,
-      budget,
+      plan.budget,
       ex.name.trim() || ex.ruleIds.join(" -> "),
     ),
   );
 
   return {
-    base,
-    floor,
-    margin,
-    reserve,
-    budget,
-    canPreventAllLeaks,
+    base: plan.base,
+    floor: plan.floor,
+    margin: plan.margin,
+    reserve: plan.reserve,
+    budget: plan.budget,
+    canPreventAllLeaks: plan.canPreventAllLeaks,
     searchWithBudget,
     normalExamples,
     customExamples,

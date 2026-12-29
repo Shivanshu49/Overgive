@@ -1,3 +1,4 @@
+import "server-only";
 import crypto from "node:crypto";
 import { type AuditLogger, defaultAuditLogger } from "./audit-log";
 import {
@@ -7,12 +8,14 @@ import {
   type ExtractionResultSource,
   ProviderNotConfiguredError,
   ProviderTimeoutError,
+  RequestAbortedError,
   getDefaultExtractionProvider,
 } from "./claude-provider";
 import {
   ExtractRequestSchema,
   type ExtractedRule,
   ExtractionResponseSchema,
+  MAX_INSTRUCTION_CHARS,
 } from "./extraction-schema";
 import {
   type RejectedExtractedRule,
@@ -30,6 +33,7 @@ export interface HandleExtractDeps {
   logger?: AuditLogger;
   timeoutMs?: number;
   maxTokens?: number;
+  signal?: AbortSignal;
 }
 
 export interface ExtractRouteOutcome {
@@ -64,6 +68,40 @@ function stripOptionalCodeFence(raw: string): string {
   return trimmed;
 }
 
+async function runWithTimeoutAndAbort<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<T> {
+  if (signal?.aborted) {
+    throw new RequestAbortedError();
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new ProviderTimeoutError());
+        }, timeoutMs + 50);
+
+        if (signal) {
+          onAbort = () => reject(new RequestAbortedError());
+          signal.addEventListener("abort", onAbort, { once: true });
+        }
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+    if (signal && onAbort) {
+      signal.removeEventListener("abort", onAbort);
+    }
+  }
+}
+
 export async function handleExtractRulesRequest(
   rawBody: unknown,
   clientIp: string,
@@ -76,6 +114,7 @@ export async function handleExtractRulesRequest(
   const provider = deps?.provider ?? getDefaultExtractionProvider();
   const timeoutMs = deps?.timeoutMs ?? DEFAULT_AI_TIMEOUT_MS;
   const maxTokens = deps?.maxTokens ?? DEFAULT_EXTRACTION_MAX_TOKENS;
+  const signal = deps?.signal;
 
   let tokenCount = 0;
 
@@ -94,15 +133,26 @@ export async function handleExtractRulesRequest(
     return { status, headers, body };
   };
 
+  if (signal?.aborted) {
+    return finish(499, {
+      ok: false,
+      requestId,
+      code: "REQUEST_ABORTED",
+      error: "Request was canceled before starting.",
+    });
+  }
+
   // Validate input before consuming rate-limit quota or calling AI
   const parsedReq = ExtractRequestSchema.safeParse(rawBody);
   if (!parsedReq.success) {
     const firstIssue = parsedReq.error.issues[0];
-    const isTooLong = parsedReq.error.issues.some((i) => i.code === "too_big");
-    return finish(isTooLong ? 413 : 400, {
+    const isInstructionLimitExceeded = parsedReq.error.issues.some(
+      (i) => i.code === "too_big" && i.maximum === MAX_INSTRUCTION_CHARS,
+    );
+    return finish(isInstructionLimitExceeded ? 413 : 400, {
       ok: false,
       requestId,
-      code: isTooLong ? "INPUT_TOO_LONG" : "INVALID_INPUT",
+      code: isInstructionLimitExceeded ? "INPUT_TOO_LONG" : "INVALID_INPUT",
       error:
         firstIssue?.message ??
         "Check your agent names and instructions and try again.",
@@ -122,7 +172,7 @@ export async function handleExtractRulesRequest(
 
   let limitRes: RateLimitResult;
   try {
-    limitRes = await rateLimiter.check(clientIp);
+    limitRes = await rateLimiter.check(clientIp, { weight: 1 });
   } catch {
     return finish(503, {
       ok: false,
@@ -150,28 +200,33 @@ export async function handleExtractRulesRequest(
         requestId,
         code: limitRes.reason ?? "RATE_LIMITED",
         error:
-          limitRes.reason === "DAILY_LIMIT"
-            ? "The daily limit for AI rule extraction has been reached. Try again tomorrow or enter rules manually."
-            : "Too many extraction requests from your address. Wait a minute and try again.",
+          limitRes.reason === "DAILY_TOKEN_LIMIT"
+            ? "The daily AI token budget has been reached. Try again tomorrow or enter rules manually."
+            : limitRes.reason === "DAILY_LIMIT"
+              ? "The daily limit for AI rule extraction has been reached. Try again tomorrow or enter rules manually."
+              : "Too many extraction requests from your address. Wait a minute and try again.",
       },
       { "Retry-After": retryAfter },
     );
   }
 
   try {
-    const completion = await Promise.race([
+    const completion = await runWithTimeoutAndAbort(
       provider.extract({
         agents: parsedReq.data.agents,
         currency: parsedReq.data.currency,
         timeoutMs,
         maxTokens,
+        signal,
       }),
-      new Promise<never>((_, reject) => {
-        setTimeout(() => reject(new ProviderTimeoutError()), timeoutMs + 50);
-      }),
-    ]);
+      timeoutMs,
+      signal,
+    );
 
     tokenCount = completion.tokenCount;
+    if (tokenCount > 0 && rateLimiter.recordTokens) {
+      await rateLimiter.recordTokens(tokenCount).catch(() => {});
+    }
 
     let rawJson: unknown;
     try {
@@ -212,6 +267,14 @@ export async function handleExtractRulesRequest(
       unparsed: quoteChecked.unparsed,
     });
   } catch (err) {
+    if (err instanceof RequestAbortedError || signal?.aborted) {
+      return finish(499, {
+        ok: false,
+        requestId,
+        code: "REQUEST_ABORTED",
+        error: "Request was canceled before finishing.",
+      });
+    }
     if (err instanceof ProviderNotConfiguredError) {
       return finish(503, {
         ok: false,

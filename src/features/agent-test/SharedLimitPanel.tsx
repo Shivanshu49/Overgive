@@ -1,15 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type Currency, formatMoney } from "@/engine/money";
 import type { GiveawayRule } from "@/engine/rules";
+import type { SearchResult } from "@/engine/search";
 import {
   type ExampleOutcome,
   MAX_CUSTOM_EXAMPLES,
   type NormalExampleSequence,
-  evaluateSharedLimit,
+  computeSharedLimitPlan,
+  simulateSequenceWithBudget,
 } from "@/engine/shared-limit";
 import { AlertIcon, CheckIcon } from "@/features/shared/MotionIcons";
+import { runSearchInWorker } from "@/workers/search-client";
 import { describeSearchHeadline } from "./search-copy";
 
 export interface SharedLimitPanelProps {
@@ -122,23 +125,101 @@ export function SharedLimitPanel({
   const [newExampleName, setNewExampleName] = useState("");
   const [newExampleRules, setNewExampleRules] = useState<string[]>([]);
 
-  const sharedLimit = useMemo(
+  // Lightweight O(n) budget & reserve calculation — decoupled from BFS and customExamples
+  const plan = useMemo(
     () =>
-      evaluateSharedLimit({
+      computeSharedLimitPlan({
+        product: { price, cost },
+        floor,
+        events,
+        rules,
+      }),
+    [price, cost, floor, events, rules],
+  );
+
+  // Run the budgeted BFS search off the main UI thread in the search Web Worker
+  const searchKey = useMemo(
+    () =>
+      JSON.stringify({
+        price,
+        cost,
+        floor,
+        maxSteps,
+        events,
+        rules,
+        budget: plan.budget,
+      }),
+    [price, cost, floor, maxSteps, events, rules, plan.budget],
+  );
+
+  const [workerSearchState, setWorkerSearchState] = useState<{
+    key: string;
+    result: SearchResult;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const handle = runSearchInWorker(
+      {
         product: { price, cost },
         floor,
         events,
         maxSteps,
         rules,
-        customExamples,
-      }),
-    [price, cost, floor, events, maxSteps, rules, customExamples],
+      },
+      { limitedBudget: plan.budget },
+    );
+
+    handle.promise
+      .then((outcome) => {
+        if (!active || outcome.kind !== "done") {
+          return;
+        }
+        setWorkerSearchState({ key: searchKey, result: outcome.result });
+      })
+      .catch(() => {
+        // Worker error leaves loading state gracefully without crashing the page
+      });
+
+    return () => {
+      active = false;
+      handle.cancel();
+    };
+  }, [price, cost, floor, maxSteps, events, rules, plan.budget, searchKey]);
+
+  const searchWithBudget =
+    workerSearchState?.key === searchKey ? workerSearchState.result : null;
+
+  const normalExamples = useMemo(
+    () =>
+      plan.eligibleRules.map((rule) =>
+        simulateSequenceWithBudget(
+          { product: { price, cost }, floor, rules },
+          [rule.id],
+          plan.budget,
+          `${rule.id} alone`,
+        ),
+      ),
+    [plan.eligibleRules, plan.budget, price, cost, floor, rules],
   );
 
-  const reSearchHeadline = describeSearchHeadline(
-    sharedLimit.searchWithBudget,
-    currency,
+  // Decoupled from BFS: adding/removing custom sequences never re-runs searchLossPaths
+  const evaluatedCustomExamples = useMemo(
+    () =>
+      customExamples.slice(0, MAX_CUSTOM_EXAMPLES).map((ex) =>
+        simulateSequenceWithBudget(
+          { product: { price, cost }, floor, rules },
+          ex.ruleIds,
+          plan.budget,
+          ex.name.trim() || ex.ruleIds.join(" -> "),
+        ),
+      ),
+    [customExamples, price, cost, floor, rules, plan.budget],
   );
+
+  const reSearchHeadline = searchWithBudget
+    ? describeSearchHeadline(searchWithBudget, currency)
+    : null;
 
   const handleAddRuleToSequence = (ruleId: string) => {
     if (!ruleId || newExampleRules.length >= 6) {
@@ -185,7 +266,7 @@ export function SharedLimitPanel({
             className="tabular-money mt-1 text-left text-xl font-semibold"
             data-testid="shared-limit-reserve"
           >
-            {formatMoney(sharedLimit.reserve, currency)}
+            {formatMoney(plan.reserve, currency)}
           </p>
           <p className="mt-1 text-xs" style={{ color: "var(--ink-secondary)" }}>
             Full sum of must-be-paid rules (ignores blocks)
@@ -203,7 +284,7 @@ export function SharedLimitPanel({
             className="tabular-money mt-1 text-left text-xl font-semibold"
             data-testid="shared-limit-budget"
           >
-            {formatMoney(sharedLimit.budget, currency)}
+            {formatMoney(plan.budget, currency)}
           </p>
           <p className="mt-1 text-xs" style={{ color: "var(--ink-secondary)" }}>
             One shared total per order for limited rules
@@ -221,18 +302,17 @@ export function SharedLimitPanel({
             className="tabular-money mt-1 text-left text-xl font-semibold"
             data-testid="shared-limit-lowest-profit"
           >
-            {formatMoney(
-              sharedLimit.searchWithBudget.lowestProfitObserved,
-              currency,
-            )}
+            {searchWithBudget
+              ? formatMoney(searchWithBudget.lowestProfitObserved, currency)
+              : "Checking..."}
           </p>
           <p className="mt-1 text-xs" style={{ color: "var(--ink-secondary)" }}>
-            Checked up to {sharedLimit.searchWithBudget.maxSteps} steps
+            Checked up to {maxSteps} steps
           </p>
         </div>
       </div>
 
-      {!sharedLimit.canPreventAllLeaks ? (
+      {!plan.canPreventAllLeaks ? (
         <div
           role="alert"
           className="cf-elevated mt-4 rounded-md border p-4 text-sm"
@@ -251,6 +331,17 @@ export function SharedLimitPanel({
             product because must-be-paid rules alone exceed the margin above your
             floor. Do not treat this budget as a fix.
           </p>
+        </div>
+      ) : !reSearchHeadline ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="cf-subtle mt-4 space-y-2 p-4 text-sm"
+        >
+          <p className="font-medium">
+            Checking rule combinations with shared budget in background worker...
+          </p>
+          <div className="cf-skeleton-bar h-3.5 w-2/3" aria-hidden="true" />
         </div>
       ) : (
         <div
@@ -286,13 +377,13 @@ export function SharedLimitPanel({
 
       <ExampleList
         title="Normal examples (each rule used once alone)"
-        examples={sharedLimit.normalExamples}
+        examples={normalExamples}
         currency={currency}
       />
 
       <ExampleList
         title={`Custom normal examples (${customExamples.length} of ${MAX_CUSTOM_EXAMPLES})`}
-        examples={sharedLimit.customExamples}
+        examples={evaluatedCustomExamples}
         currency={currency}
         onDelete={(index) =>
           setCustomExamples(customExamples.filter((_, i) => i !== index))

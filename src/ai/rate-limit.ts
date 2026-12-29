@@ -1,18 +1,31 @@
+import "server-only";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { isFakeAiEnabled } from "./claude-provider";
 
-export const DEFAULT_PER_IP_PER_MINUTE = 20;
+export const DEFAULT_PER_IP_PER_MINUTE = 40;
 export const DEFAULT_DAILY_TOTAL = 200;
+export const DEFAULT_DAILY_TOKENS = 500_000;
+const MAX_MEMORY_IP_ENTRIES = 1_000;
+
+export interface RateLimitCheckOptions {
+  weight?: number;
+}
 
 export interface RateLimitResult {
   allowed: boolean;
-  reason?: "IP_LIMIT" | "DAILY_LIMIT" | "NOT_CONFIGURED";
+  reason?:
+    | "IP_LIMIT"
+    | "DAILY_LIMIT"
+    | "DAILY_TOKEN_LIMIT"
+    | "NOT_CONFIGURED";
   retryAfterSeconds?: number;
 }
 
 export interface RateLimiter {
-  check(ip: string): Promise<RateLimitResult>;
+  check(ip: string, options?: RateLimitCheckOptions): Promise<RateLimitResult>;
+  recordTokens?(tokens: number): Promise<void>;
+  getTrackedIpCount?(): number;
 }
 
 function readPositiveInt(envVal: string | undefined, fallback: number): number {
@@ -23,6 +36,27 @@ function readPositiveInt(envVal: string | undefined, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
+function normalizeWeight(weight?: number): number {
+  if (weight === undefined || !Number.isFinite(weight)) {
+    return 1;
+  }
+  return Math.max(1, Math.floor(weight));
+}
+
+function utcDayKey(nowMs: number): string {
+  return new Date(nowMs).toISOString().slice(0, 10);
+}
+
+function secondsUntilNextUtcDay(nowMs: number): number {
+  const now = new Date(nowMs);
+  const nextMidnight = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate() + 1,
+  );
+  return Math.max(1, Math.ceil((nextMidnight - nowMs) / 1000));
+}
+
 /**
  * Injectable memory rate limiter for deterministic unit tests and fake-AI local E2E runs.
  * Production serverless routes must use Upstash Redis (D-11, D-33).
@@ -30,22 +64,62 @@ function readPositiveInt(envVal: string | undefined, fallback: number): number {
 export function createMemoryRateLimiter(config?: {
   perIpPerMinute?: number;
   dailyTotal?: number;
+  dailyTokens?: number;
   now?: () => number;
 }): RateLimiter {
   const perIpLimit = config?.perIpPerMinute ?? DEFAULT_PER_IP_PER_MINUTE;
   const dailyLimit = config?.dailyTotal ?? DEFAULT_DAILY_TOTAL;
+  const dailyTokenLimit = config?.dailyTokens ?? DEFAULT_DAILY_TOKENS;
   const nowFn = config?.now ?? (() => Date.now());
 
   const ipWindows = new Map<string, { count: number; resetAt: number }>();
   let dailyCount = 0;
+  let dailyTokensUsed = 0;
   let dailyResetAt = nowFn() + 86_400_000;
 
+  const sweepIfNeeded = (now: number) => {
+    if (ipWindows.size <= MAX_MEMORY_IP_ENTRIES) {
+      return;
+    }
+    for (const [key, entry] of ipWindows) {
+      if (now >= entry.resetAt) {
+        ipWindows.delete(key);
+      }
+    }
+    while (ipWindows.size > MAX_MEMORY_IP_ENTRIES) {
+      const oldestKey = ipWindows.keys().next().value;
+      if (oldestKey === undefined) {
+        break;
+      }
+      ipWindows.delete(oldestKey);
+    }
+  };
+
   return {
-    async check(ip: string): Promise<RateLimitResult> {
+    async check(
+      ip: string,
+      options?: RateLimitCheckOptions,
+    ): Promise<RateLimitResult> {
       const now = nowFn();
+      const weight = normalizeWeight(options?.weight);
+
       if (now >= dailyResetAt) {
         dailyCount = 0;
+        dailyTokensUsed = 0;
         dailyResetAt = now + 86_400_000;
+      }
+
+      sweepIfNeeded(now);
+
+      if (dailyTokensUsed >= dailyTokenLimit) {
+        return {
+          allowed: false,
+          reason: "DAILY_TOKEN_LIMIT",
+          retryAfterSeconds: Math.max(
+            1,
+            Math.ceil((dailyResetAt - now) / 1000),
+          ),
+        };
       }
 
       const ipKey = ip || "unknown";
@@ -55,7 +129,7 @@ export function createMemoryRateLimiter(config?: {
       }
       const bucket = ipWindows.get(ipKey)!;
 
-      if (bucket.count >= perIpLimit) {
+      if (bucket.count + weight > perIpLimit) {
         return {
           allowed: false,
           reason: "IP_LIMIT",
@@ -66,7 +140,7 @@ export function createMemoryRateLimiter(config?: {
         };
       }
 
-      if (dailyCount >= dailyLimit) {
+      if (dailyCount + weight > dailyLimit) {
         return {
           allowed: false,
           reason: "DAILY_LIMIT",
@@ -77,9 +151,24 @@ export function createMemoryRateLimiter(config?: {
         };
       }
 
-      bucket.count += 1;
-      dailyCount += 1;
+      bucket.count += weight;
+      dailyCount += weight;
       return { allowed: true };
+    },
+    async recordTokens(tokens: number): Promise<void> {
+      if (!Number.isFinite(tokens) || tokens <= 0) {
+        return;
+      }
+      const now = nowFn();
+      if (now >= dailyResetAt) {
+        dailyCount = 0;
+        dailyTokensUsed = 0;
+        dailyResetAt = now + 86_400_000;
+      }
+      dailyTokensUsed += Math.floor(tokens);
+    },
+    getTrackedIpCount(): number {
+      return ipWindows.size;
     },
   };
 }
@@ -102,6 +191,10 @@ export function getServerRateLimiter(): RateLimiter {
         process.env.RATE_LIMIT_DAILY_TOTAL,
         DEFAULT_DAILY_TOTAL,
       );
+      const dailyTokenLimit = readPositiveInt(
+        process.env.RATE_LIMIT_DAILY_TOKENS,
+        DEFAULT_DAILY_TOKENS,
+      );
 
       const ipLimiter = new Ratelimit({
         redis,
@@ -115,8 +208,25 @@ export function getServerRateLimiter(): RateLimiter {
       });
 
       cachedUpstashLimiter = {
-        async check(ip: string): Promise<RateLimitResult> {
-          const ipRes = await ipLimiter.limit(ip || "unknown");
+        async check(
+          ip: string,
+          options?: RateLimitCheckOptions,
+        ): Promise<RateLimitResult> {
+          const weight = normalizeWeight(options?.weight);
+          const nowMs = Date.now();
+          const tokenKey = `cf:rl:tokens:${utcDayKey(nowMs)}`;
+          const usedTokens = Number((await redis.get<number>(tokenKey)) ?? 0);
+          if (usedTokens >= dailyTokenLimit) {
+            return {
+              allowed: false,
+              reason: "DAILY_TOKEN_LIMIT",
+              retryAfterSeconds: secondsUntilNextUtcDay(nowMs),
+            };
+          }
+
+          const ipRes = await ipLimiter.limit(ip || "unknown", {
+            rate: weight,
+          });
           if (!ipRes.success) {
             return {
               allowed: false,
@@ -127,7 +237,8 @@ export function getServerRateLimiter(): RateLimiter {
               ),
             };
           }
-          const dayRes = await dailyLimiter.limit("global");
+
+          const dayRes = await dailyLimiter.limit("global", { rate: weight });
           if (!dayRes.success) {
             return {
               allowed: false,
@@ -139,6 +250,14 @@ export function getServerRateLimiter(): RateLimiter {
             };
           }
           return { allowed: true };
+        },
+        async recordTokens(tokens: number): Promise<void> {
+          if (!Number.isFinite(tokens) || tokens <= 0) {
+            return;
+          }
+          const tokenKey = `cf:rl:tokens:${utcDayKey(Date.now())}`;
+          await redis.incrby(tokenKey, Math.floor(tokens));
+          await redis.expire(tokenKey, 90_000);
         },
       };
     }
@@ -155,9 +274,13 @@ export function getServerRateLimiter(): RateLimiter {
       cachedDevMemoryLimiter = createMemoryRateLimiter({
         perIpPerMinute: readPositiveInt(
           process.env.RATE_LIMIT_PER_IP_PER_MINUTE,
-          30,
+          120,
         ),
-        dailyTotal: readPositiveInt(process.env.RATE_LIMIT_DAILY_TOTAL, 500),
+        dailyTotal: readPositiveInt(process.env.RATE_LIMIT_DAILY_TOTAL, 1_000),
+        dailyTokens: readPositiveInt(
+          process.env.RATE_LIMIT_DAILY_TOKENS,
+          1_000_000,
+        ),
       });
     }
     return cachedDevMemoryLimiter;
@@ -172,14 +295,19 @@ export function getServerRateLimiter(): RateLimiter {
 }
 
 /**
- * On Vercel, reads ONLY `x-real-ip` — the client IP header calculated and overwritten
- * by Vercel Proxy (`@vercel/functions` `IP_HEADER_NAME`) that callers cannot change.
- * Never trusts `cf-connecting-ip` or spoofable `x-forwarded-for`.
+ * On Vercel (`VERCEL=1`), reads ONLY `x-real-ip` overwritten by Vercel Proxy.
+ * Off Vercel, trusts ONLY an explicitly configured `TRUSTED_PROXY_IP_HEADER`.
+ * Never trusts client-spoofable `x-real-ip`, `cf-connecting-ip`, or `x-forwarded-for`.
  */
 export function extractClientIp(headers: Headers): string {
-  const realIp = headers.get("x-real-ip")?.trim();
-  if (process.env.VERCEL?.trim()) {
-    return realIp || "unknown";
+  if (process.env.VERCEL?.trim() === "1") {
+    return headers.get("x-real-ip")?.trim() || "unknown";
   }
-  return realIp || "127.0.0.1";
+
+  const trustedHeader = process.env.TRUSTED_PROXY_IP_HEADER?.trim().toLowerCase();
+  if (trustedHeader) {
+    return headers.get(trustedHeader)?.trim() || "unknown";
+  }
+
+  return process.env.NODE_ENV === "production" ? "unknown" : "127.0.0.1";
 }

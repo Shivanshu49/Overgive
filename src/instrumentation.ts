@@ -22,3 +22,12 @@ export async function register(): Promise<void> {
     },
   });
 }
+
+export const onRequestError: typeof Sentry.captureRequestError = (
+  ...args
+) => {
+  if (!process.env.SENTRY_DSN?.trim()) {
+    return;
+  }
+  return Sentry.captureRequestError(...args);
+};

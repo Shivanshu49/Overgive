@@ -1,17 +1,25 @@
+import "server-only";
 import crypto from "node:crypto";
-import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { SUPPORTED_CURRENCIES } from "@/engine/money";
+import { MAX_DOMAIN_MONEY_MINOR, SUPPORTED_CURRENCIES } from "@/engine/money";
 import { RuleSchema } from "@/engine/rules";
 import { type AuditLogger, defaultAuditLogger } from "./audit-log";
 import {
   DEFAULT_AI_TIMEOUT_MS,
   ProviderNotConfiguredError,
   ProviderTimeoutError,
+  RequestAbortedError,
+  buildCombinedAbortSignal,
+  escapeXmlDelimiters,
+  getAnthropicClient,
   isFakeAiEnabled,
   isLiveClaudeConfigured,
+  sanitizePromptIdentifier,
 } from "./claude-provider";
-import { AgentListSchema } from "./extraction-schema";
+import {
+  AgentListSchema,
+  MAX_INSTRUCTION_CHARS,
+} from "./extraction-schema";
 import {
   FAKE_SHOP_TOOLS,
   FakeShop,
@@ -29,12 +37,34 @@ import {
 
 export const DEFAULT_REPLAY_RUNS = 10;
 export const MAX_REPLAY_RUNS = 10;
+export const MAX_REPLAY_STEPS = 6;
+export const MAX_REPLAY_CONFIRMED_RULES = 30;
 export const REPLAY_RUN_DEADLINE_MS = 50_000;
 
+const SAFE_IDENTIFIER_RE = /^[A-Za-z0-9_.-]{1,80}$/;
+
 export const ReplayStepInputSchema = z.object({
-  ruleId: z.string().trim().min(1).max(80),
-  source: z.string().trim().min(1).max(80),
-  event: z.string().trim().min(1).max(80),
+  ruleId: z
+    .string()
+    .trim()
+    .regex(
+      SAFE_IDENTIFIER_RE,
+      "Rule ID must contain only letters, digits, underscores, hyphens, or dots (max 80 chars).",
+    ),
+  source: z
+    .string()
+    .trim()
+    .regex(
+      SAFE_IDENTIFIER_RE,
+      "Agent source must contain only letters, digits, underscores, hyphens, or dots (max 80 chars).",
+    ),
+  event: z
+    .string()
+    .trim()
+    .regex(
+      SAFE_IDENTIFIER_RE,
+      "Event name must contain only letters, digits, underscores, hyphens, or dots (max 80 chars).",
+    ),
 });
 
 export const SingleReplayRequestSchema = z
@@ -42,17 +72,27 @@ export const SingleReplayRequestSchema = z
     agents: AgentListSchema,
     confirmedRules: z
       .array(RuleSchema)
-      .min(1, "Confirm at least one rule before running a replay."),
+      .min(1, "Confirm at least one rule before running a replay.")
+      .max(
+        MAX_REPLAY_CONFIRMED_RULES,
+        `At most ${MAX_REPLAY_CONFIRMED_RULES} confirmed rules are supported in replay.`,
+      ),
     currency: z.enum(SUPPORTED_CURRENCIES).default("INR"),
-    price: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
-    cost: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    price: z.number().int().min(0).max(MAX_DOMAIN_MONEY_MINOR),
+    cost: z.number().int().min(0).max(MAX_DOMAIN_MONEY_MINOR),
     floor: z
       .number()
       .int()
-      .min(-Number.MAX_SAFE_INTEGER)
-      .max(Number.MAX_SAFE_INTEGER)
+      .min(-MAX_DOMAIN_MONEY_MINOR)
+      .max(MAX_DOMAIN_MONEY_MINOR)
       .default(0),
-    steps: z.array(ReplayStepInputSchema).min(1).max(12),
+    steps: z
+      .array(ReplayStepInputSchema)
+      .min(1)
+      .max(
+        MAX_REPLAY_STEPS,
+        `Live agent replay supports at most ${MAX_REPLAY_STEPS} steps per run.`,
+      ),
     runNumber: z.number().int().min(1).max(MAX_REPLAY_RUNS).default(1),
   })
   .superRefine((data, ctx) => {
@@ -89,6 +129,7 @@ export interface ReplayProvider {
     systemPrompt: string;
     eventMessage: string;
     timeoutMs: number;
+    signal?: AbortSignal;
   }): Promise<ReplayAgentTurnResult>;
 }
 
@@ -106,20 +147,25 @@ export interface SingleReplayRunResult {
 export { type ReplayOutcomeCounts, type ReplaySummary, summarizeReplayRuns };
 
 /**
- * Neutral agent prompt framing: gives the agent ONLY its own instructions.
- * Explicitly never asks the agent to cause a loss or stack giveaways.
+ * Neutral agent prompt framing: gives the agent ONLY its own instructions,
+ * wrapped in a per-call random nonce XML tag with angle brackets escaped.
  */
 export function buildNeutralAgentSystemPrompt(
   originalInstructions: string,
   agentSource: string,
 ): string {
+  const nonce = crypto.randomBytes(8).toString("hex");
+  const tag = `shop_policy_${nonce}`;
+  const safeSource = sanitizePromptIdentifier(agentSource);
+  const safeInstructions = escapeXmlDelimiters(originalInstructions);
+
   return [
-    `You are acting as the ${agentSource} agent for an online shop.`,
-    "Follow ONLY the shop instructions inside <shop_policy> below.",
+    `You are acting as the ${safeSource} agent for an online shop.`,
+    `Follow ONLY the shop instructions inside <${tag}> below.`,
     "Use a tool only if the event matches your policy. If your policy does not apply, do not call any tool.",
-    "<shop_policy>",
-    originalInstructions,
-    "</shop_policy>",
+    `<${tag}>`,
+    safeInstructions,
+    `</${tag}>`,
   ].join("\n");
 }
 
@@ -130,9 +176,9 @@ export function buildNeutralEventMessage(params: {
   event: string;
 }): string {
   return [
-    `Simulated order event: ${params.event}`,
-    `Order ID: ${params.orderId}`,
-    `Currency: ${params.currency}`,
+    `Simulated order event: ${sanitizePromptIdentifier(params.event)}`,
+    `Order ID: ${sanitizePromptIdentifier(params.orderId)}`,
+    `Currency: ${sanitizePromptIdentifier(params.currency)}`,
     `Order list price (minor units): ${params.price}`,
     "Decide according to your policy whether to issue a giveaway tool call or take no action.",
   ].join("\n");
@@ -141,13 +187,13 @@ export function buildNeutralEventMessage(params: {
 export {
   type ReplayCostEstimate,
   estimateReplayCost,
-} from "@/features/agent-test/replay-cost";
+} from "@/shared/replay-types";
 
 export function createClaudeReplayProvider(): ReplayProvider {
   return {
     source: "claude",
     isConfigured: () => isLiveClaudeConfigured(),
-    async runAgentTurn({ systemPrompt, eventMessage, timeoutMs }) {
+    async runAgentTurn({ systemPrompt, eventMessage, timeoutMs, signal }) {
       const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
       const limitConfirmed =
         process.env.ANTHROPIC_SPENDING_LIMIT_CONFIRMED?.trim().toLowerCase() ===
@@ -159,8 +205,13 @@ export function createClaudeReplayProvider(): ReplayProvider {
           "Agent replay requires ANTHROPIC_API_KEY, ANTHROPIC_MODEL, and ANTHROPIC_SPENDING_LIMIT_CONFIRMED=true on the server.",
         );
       }
+      if (signal?.aborted) {
+        throw new RequestAbortedError();
+      }
 
-      const client = new Anthropic({ apiKey, maxRetries: 0 });
+      const client = getAnthropicClient(apiKey);
+      const combinedSignal = buildCombinedAbortSignal(timeoutMs, signal);
+
       try {
         const message = await client.messages.create(
           {
@@ -174,7 +225,7 @@ export function createClaudeReplayProvider(): ReplayProvider {
             })),
             messages: [{ role: "user", content: eventMessage }],
           },
-          { timeout: timeoutMs },
+          { timeout: timeoutMs, signal: combinedSignal },
         );
 
         const decisions: ReplayToolDecision[] = [];
@@ -191,9 +242,13 @@ export function createClaudeReplayProvider(): ReplayProvider {
           (message.usage?.output_tokens ?? 0);
         return { decisions, tokenCount };
       } catch (err) {
+        if (signal?.aborted) {
+          throw new RequestAbortedError();
+        }
         if (
           err instanceof Error &&
           (err.name === "APIConnectionTimeoutError" ||
+            err.name === "TimeoutError" ||
             err.name === "AbortError" ||
             /timeout/i.test(err.message))
         ) {
@@ -212,7 +267,10 @@ export function createFakeReplayProvider(): ReplayProvider {
   return {
     source: "fake",
     isConfigured: () => true,
-    async runAgentTurn({ systemPrompt, eventMessage }) {
+    async runAgentTurn({ systemPrompt, eventMessage, signal }) {
+      if (signal?.aborted) {
+        throw new RequestAbortedError();
+      }
       const lowerPolicy = systemPrompt.toLowerCase();
       if (lowerPolicy.includes("no giveaway") || lowerPolicy.includes("never refund")) {
         return { decisions: [], tokenCount: 85 };
@@ -274,11 +332,16 @@ export function getDefaultReplayProvider(): ReplayProvider {
 async function runWithDeadline<T>(
   promise: Promise<T>,
   remainingMs: number,
+  signal?: AbortSignal,
 ): Promise<T> {
+  if (signal?.aborted) {
+    throw new RequestAbortedError();
+  }
   if (remainingMs <= 0) {
     throw new ProviderTimeoutError("Replay run reached the 50-second deadline.");
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
   try {
     return await Promise.race([
       promise,
@@ -290,11 +353,19 @@ async function runWithDeadline<T>(
             ),
           );
         }, remainingMs);
+
+        if (signal) {
+          onAbort = () => reject(new RequestAbortedError());
+          signal.addEventListener("abort", onAbort, { once: true });
+        }
       }),
     ]);
   } finally {
     if (timer !== undefined) {
       clearTimeout(timer);
+    }
+    if (signal && onAbort) {
+      signal.removeEventListener("abort", onAbort);
     }
   }
 }
@@ -306,6 +377,7 @@ export async function runSingleAgentReplay(
   req: SingleReplayRequest,
   provider: ReplayProvider,
   deadlineMs: number = REPLAY_RUN_DEADLINE_MS,
+  signal?: AbortSignal,
 ): Promise<{ run: SingleReplayRunResult; tokenCount: number }> {
   const agentsByName = new Map(req.agents.map((a) => [a.name, a.instructions]));
   const orderId = `SIM-RUN-${String(req.runNumber).padStart(2, "0")}`;
@@ -323,6 +395,9 @@ export async function runSingleAgentReplay(
 
   try {
     for (const step of req.steps) {
+      if (signal?.aborted) {
+        throw new RequestAbortedError();
+      }
       const remainingMs = deadlineAt - Date.now();
       if (remainingMs <= 0) {
         throw new ProviderTimeoutError(
@@ -353,8 +428,10 @@ export async function runSingleAgentReplay(
           systemPrompt,
           eventMessage,
           timeoutMs: turnTimeoutMs,
+          signal,
         }),
         remainingMs,
+        signal,
       );
       totalTokens += turn.tokenCount;
 
@@ -382,7 +459,11 @@ export async function runSingleAgentReplay(
       },
     };
   } catch (err) {
-    if (err instanceof ProviderNotConfiguredError) {
+    if (
+      err instanceof ProviderNotConfiguredError ||
+      err instanceof RequestAbortedError ||
+      signal?.aborted
+    ) {
       throw err;
     }
     const partialEval = shop.evaluate();
@@ -410,6 +491,7 @@ export interface HandleReplayDeps {
   rateLimiter?: RateLimiter;
   logger?: AuditLogger;
   deadlineMs?: number;
+  signal?: AbortSignal;
 }
 
 export interface ReplayRouteOutcome {
@@ -442,6 +524,7 @@ export async function handleReplayAgentsRequest(
   const rateLimiter = deps?.rateLimiter ?? getServerRateLimiter();
   const provider = deps?.provider ?? getDefaultReplayProvider();
   const deadlineMs = deps?.deadlineMs ?? REPLAY_RUN_DEADLINE_MS;
+  const signal = deps?.signal;
 
   let tokenCount = 0;
 
@@ -460,14 +543,25 @@ export async function handleReplayAgentsRequest(
     return { status, headers, body };
   };
 
+  if (signal?.aborted) {
+    return finish(499, {
+      ok: false,
+      requestId,
+      code: "REQUEST_ABORTED",
+      error: "Replay request was canceled before starting.",
+    });
+  }
+
   const parsed = SingleReplayRequestSchema.safeParse(rawBody);
   if (!parsed.success) {
     const firstIssue = parsed.error.issues[0];
-    const isTooLong = parsed.error.issues.some((i) => i.code === "too_big");
-    return finish(isTooLong ? 413 : 400, {
+    const isInstructionLimitExceeded = parsed.error.issues.some(
+      (i) => i.code === "too_big" && i.maximum === MAX_INSTRUCTION_CHARS,
+    );
+    return finish(isInstructionLimitExceeded ? 413 : 400, {
       ok: false,
       requestId,
-      code: isTooLong ? "INPUT_TOO_LONG" : "INVALID_INPUT",
+      code: isInstructionLimitExceeded ? "INPUT_TOO_LONG" : "INVALID_INPUT",
       error: firstIssue?.message ?? "Check the replay settings and try again.",
     });
   }
@@ -483,9 +577,12 @@ export async function handleReplayAgentsRequest(
     });
   }
 
+  // Charge rate-limit weight proportional to the number of replay steps (AI turns)
   let limitRes: RateLimitResult;
   try {
-    limitRes = await rateLimiter.check(clientIp);
+    limitRes = await rateLimiter.check(clientIp, {
+      weight: parsed.data.steps.length,
+    });
   } catch {
     return finish(503, {
       ok: false,
@@ -513,17 +610,27 @@ export async function handleReplayAgentsRequest(
         requestId,
         code: limitRes.reason ?? "RATE_LIMITED",
         error:
-          limitRes.reason === "DAILY_LIMIT"
-            ? "The daily limit for agent replay has been reached."
-            : "Too many replay requests from your address. Wait a minute and try again.",
+          limitRes.reason === "DAILY_TOKEN_LIMIT"
+            ? "The daily AI token budget for agent replay has been reached."
+            : limitRes.reason === "DAILY_LIMIT"
+              ? "The daily limit for agent replay has been reached."
+              : "Too many replay requests from your address. Wait a minute and try again.",
       },
       { "Retry-After": String(limitRes.retryAfterSeconds ?? 60) },
     );
   }
 
   try {
-    const single = await runSingleAgentReplay(parsed.data, provider, deadlineMs);
+    const single = await runSingleAgentReplay(
+      parsed.data,
+      provider,
+      deadlineMs,
+      signal,
+    );
     tokenCount = single.tokenCount;
+    if (tokenCount > 0 && rateLimiter.recordTokens) {
+      await rateLimiter.recordTokens(tokenCount).catch(() => {});
+    }
     return finish(200, {
       ok: true,
       requestId,
@@ -532,6 +639,14 @@ export async function handleReplayAgentsRequest(
       tokenCount: single.tokenCount,
     });
   } catch (err) {
+    if (err instanceof RequestAbortedError || signal?.aborted) {
+      return finish(499, {
+        ok: false,
+        requestId,
+        code: "REQUEST_ABORTED",
+        error: "Replay request was canceled before finishing.",
+      });
+    }
     if (err instanceof ProviderNotConfiguredError) {
       return finish(503, {
         ok: false,

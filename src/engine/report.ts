@@ -1,4 +1,5 @@
 import { classifyOrder } from "./classify";
+import { toSafeMinorNumber } from "./money";
 import type {
   ClassifiedOrder,
   GiveawayInput,
@@ -22,6 +23,12 @@ function compareStringArrays(a: readonly string[], b: readonly string[]): number
     }
   }
   return a.length - b.length;
+}
+
+interface InternalSourceGroup {
+  sources: string[];
+  count: number;
+  leakTotalBig: bigint;
 }
 
 export function buildReport(
@@ -57,22 +64,23 @@ export function buildReport(
     GIVEAWAYS_EXCEED_PRICE: 0,
   };
 
-  const summary: ReportSummary = {
-    COMBINED_LEAK: { count: 0, leakTotal: 0 },
-    SINGLE_LEAK: { count: 0, leakTotal: 0 },
-    BASE_LOSS: { count: 0, leakTotal: 0 },
-    OK: { count: 0 },
-    NEEDS_REVIEW: { count: 0, reasons: {} },
-  };
+  let combinedCount = 0;
+  let combinedLeakTotalBig = 0n;
+  let singleCount = 0;
+  let singleLeakTotalBig = 0n;
+  let baseLossCount = 0;
+  let baseLossLeakTotalBig = 0n;
+  let okCount = 0;
+  let reviewCount = 0;
 
-  const groupMap = new Map<string, SourceGroup>();
+  const groupMap = new Map<string, InternalSourceGroup>();
 
   for (const order of classifiedOrders) {
     switch (order.status) {
       case "COMBINED_LEAK": {
-        const leak = order.leakAmount ?? 0;
-        summary.COMBINED_LEAK.count += 1;
-        summary.COMBINED_LEAK.leakTotal += leak;
+        const leakBig = BigInt(order.leakAmount ?? 0);
+        combinedCount += 1;
+        combinedLeakTotalBig += leakBig;
 
         const causeIds = new Set(order.smallestCause ?? []);
         const sourceSet = new Set<string>();
@@ -86,32 +94,32 @@ export function buildReport(
         const existing = groupMap.get(key);
         if (existing) {
           existing.count += 1;
-          existing.leakTotal += leak;
+          existing.leakTotalBig += leakBig;
         } else {
           groupMap.set(key, {
             sources,
             count: 1,
-            leakTotal: leak,
+            leakTotalBig: leakBig,
           });
         }
         break;
       }
       case "SINGLE_LEAK": {
-        summary.SINGLE_LEAK.count += 1;
-        summary.SINGLE_LEAK.leakTotal += order.leakAmount ?? 0;
+        singleCount += 1;
+        singleLeakTotalBig += BigInt(order.leakAmount ?? 0);
         break;
       }
       case "BASE_LOSS": {
-        summary.BASE_LOSS.count += 1;
-        summary.BASE_LOSS.leakTotal += order.leakAmount ?? 0;
+        baseLossCount += 1;
+        baseLossLeakTotalBig += BigInt(order.leakAmount ?? 0);
         break;
       }
       case "OK": {
-        summary.OK.count += 1;
+        okCount += 1;
         break;
       }
       case "NEEDS_REVIEW": {
-        summary.NEEDS_REVIEW.count += 1;
+        reviewCount += 1;
         if (order.reviewReason !== null) {
           reasonCounts[order.reviewReason] += 1;
         }
@@ -119,6 +127,23 @@ export function buildReport(
       }
     }
   }
+
+  const summary: ReportSummary = {
+    COMBINED_LEAK: {
+      count: combinedCount,
+      leakTotal: toSafeMinorNumber(combinedLeakTotalBig),
+    },
+    SINGLE_LEAK: {
+      count: singleCount,
+      leakTotal: toSafeMinorNumber(singleLeakTotalBig),
+    },
+    BASE_LOSS: {
+      count: baseLossCount,
+      leakTotal: toSafeMinorNumber(baseLossLeakTotalBig),
+    },
+    OK: { count: okCount },
+    NEEDS_REVIEW: { count: reviewCount, reasons: {} },
+  };
 
   const orderedReasons: ReviewReason[] = [
     "INCOMPLETE_DATA",
@@ -131,15 +156,21 @@ export function buildReport(
     }
   }
 
-  const groups = [...groupMap.values()].sort((a, b) => {
-    if (b.leakTotal !== a.leakTotal) {
-      return b.leakTotal - a.leakTotal;
-    }
-    if (b.count !== a.count) {
-      return b.count - a.count;
-    }
-    return compareStringArrays(a.sources, b.sources);
-  });
+  const groups: SourceGroup[] = [...groupMap.values()]
+    .sort((a, b) => {
+      if (b.leakTotalBig !== a.leakTotalBig) {
+        return b.leakTotalBig > a.leakTotalBig ? 1 : -1;
+      }
+      if (b.count !== a.count) {
+        return b.count - a.count;
+      }
+      return compareStringArrays(a.sources, b.sources);
+    })
+    .map((g) => ({
+      sources: g.sources,
+      count: g.count,
+      leakTotal: toSafeMinorNumber(g.leakTotalBig),
+    }));
 
   return {
     currency: classifiedOrders[0]?.currency ?? null,

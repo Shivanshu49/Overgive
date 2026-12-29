@@ -22,8 +22,58 @@ const eslintConfig = defineConfig([
         {
           patterns: [
             {
-              group: ["**/tests/helpers*", "../tests/helpers*", "../../tests/helpers*"],
+              group: [
+                "**/tests/helpers*",
+                "../tests/helpers*",
+                "../../tests/helpers*",
+              ],
               message: "Only tests can import from tests/helpers/.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/features/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@/ai/*",
+                "../ai/*",
+                "../../ai/*",
+                "**/ai/*",
+                "**/tests/helpers*",
+              ],
+              message:
+                "UI features must not import from server-side src/ai/. Use src/shared/ or src/engine/ instead.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/ai/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@/features/*",
+                "../features/*",
+                "../../features/*",
+                "**/features/*",
+                "**/tests/helpers*",
+              ],
+              message:
+                "Server src/ai/ modules must not import from UI src/features/. Use src/shared/ or src/engine/ instead.",
             },
           ],
         },
@@ -50,16 +100,19 @@ const eslintConfig = defineConfig([
                 "@/import/*",
                 "@/workers/*",
                 "@/ai/*",
+                "@/shared/*",
                 "../app/*",
                 "../features/*",
                 "../import/*",
                 "../workers/*",
                 "../ai/*",
+                "../shared/*",
                 "**/app/*",
                 "**/features/*",
                 "**/import/*",
                 "**/workers/*",
                 "**/ai/*",
+                "**/shared/*",
                 "next/*",
                 "@anthropic-ai/*",
                 "@upstash/*",
@@ -67,7 +120,7 @@ const eslintConfig = defineConfig([
                 "**/tests/helpers*",
               ],
               message:
-                "Engine code is pure and cannot import from app, features, import, workers, ai, framework or service packages.",
+                "Engine code is pure and cannot import from app, features, import, workers, ai, shared, framework or service packages.",
             },
           ],
         },

@@ -1,4 +1,4 @@
-import type { ExtractedRule, RuleReading } from "@/ai/extraction-schema";
+import type { ExtractedRule, RuleReading } from "@/shared/agent-types";
 import type { GiveawayRule } from "@/engine/rules";
 
 export interface ReviewableRule {

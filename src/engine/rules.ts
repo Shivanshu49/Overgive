@@ -1,21 +1,30 @@
 import { z } from "zod";
-import { SUPPORTED_CURRENCIES } from "./money";
+import { MAX_DOMAIN_MONEY_MINOR, SUPPORTED_CURRENCIES } from "./money";
 
 export const GiveawayTypeSchema = z.enum(["discount", "refund", "credit_used"]);
 
+const TWO_DECIMAL_PERCENT_RE = /^\d+(?:\.\d{1,2})?$/;
+
 export const FixedAmountSchema = z.object({
   kind: z.literal("fixed"),
-  minor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  minor: z.number().int().positive().max(MAX_DOMAIN_MONEY_MINOR),
 });
 
 export const PercentAmountSchema = z.object({
   kind: z.literal("percent"),
-  percent: z.number().gt(0).lte(100),
+  percent: z
+    .number()
+    .gt(0)
+    .lte(100)
+    .refine(
+      (v) => Number.isFinite(v) && TWO_DECIMAL_PERCENT_RE.test(String(v)),
+      "Percentage must have at most 2 decimal places.",
+    ),
   maxMinor: z
     .number()
     .int()
     .positive()
-    .max(Number.MAX_SAFE_INTEGER)
+    .max(MAX_DOMAIN_MONEY_MINOR)
     .optional(),
 });
 
@@ -35,7 +44,7 @@ export const RuleSchema = z.object({
     .number()
     .int()
     .min(0)
-    .max(Number.MAX_SAFE_INTEGER)
+    .max(MAX_DOMAIN_MONEY_MINOR)
     .optional(),
   blockedBy: z.array(z.string().trim().min(1)).default([]),
   mustBePaid: z.boolean().optional(),
@@ -44,8 +53,8 @@ export const RuleSchema = z.object({
 export const TestProductSchema = z.object({
   name: z.string().trim().min(1).optional(),
   currency: z.enum(SUPPORTED_CURRENCIES).optional(),
-  price: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
-  cost: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  price: z.number().int().min(0).max(MAX_DOMAIN_MONEY_MINOR),
+  cost: z.number().int().min(0).max(MAX_DOMAIN_MONEY_MINOR),
 });
 
 export const LossPathInputSchema = z
@@ -54,8 +63,8 @@ export const LossPathInputSchema = z
     floor: z
       .number()
       .int()
-      .min(-Number.MAX_SAFE_INTEGER)
-      .max(Number.MAX_SAFE_INTEGER)
+      .min(-MAX_DOMAIN_MONEY_MINOR)
+      .max(MAX_DOMAIN_MONEY_MINOR)
       .default(0),
     events: z.array(z.string().trim().min(1)),
     maxSteps: z.number().int().min(1).max(20).default(6),
@@ -84,16 +93,45 @@ export type LossPathInput = z.infer<typeof LossPathInputSchema>;
 /**
  * Per D-29: if mustBePaid is absent, it defaults to true for refunds and false for other types.
  */
-export function isRuleMustBePaid(rule: Pick<GiveawayRule, "type" | "mustBePaid">): boolean {
+export function isRuleMustBePaid(
+  rule: Pick<GiveawayRule, "type" | "mustBePaid">,
+): boolean {
   if (rule.mustBePaid !== undefined) {
     return rule.mustBePaid;
   }
   return rule.type === "refund";
 }
 
+function parsePercentToExactRatio(percent: number): {
+  numerator: bigint;
+  denominator: bigint;
+} {
+  if (!Number.isFinite(percent) || percent <= 0 || percent > 100) {
+    throw new RangeError("percent must be greater than 0 and at most 100.");
+  }
+  const raw = percent.toString();
+  const normalized = /e/i.test(raw)
+    ? percent.toFixed(12).replace(/0+$/, "").replace(/\.$/, "")
+    : raw;
+  const dotIndex = normalized.indexOf(".");
+  if (dotIndex === -1) {
+    return {
+      numerator: BigInt(normalized),
+      denominator: 100n,
+    };
+  }
+  const whole = normalized.slice(0, dotIndex);
+  const frac = normalized.slice(dotIndex + 1);
+  const scale = 10n ** BigInt(frac.length);
+  return {
+    numerator: BigInt(whole) * scale + BigInt(frac),
+    denominator: 100n * scale,
+  };
+}
+
 /**
  * Computes the giveaway amount in integer minor units for a rule against a list price.
- * Percent amounts use the list price and round down to a minor unit using BigInt arithmetic.
+ * Uses exact BigInt rational scaling and strictly rounds down to minor units (never Math.round).
  */
 export function resolveRuleAmount(
   rule: Pick<GiveawayRule, "amount">,
@@ -105,8 +143,10 @@ export function resolveRuleAmount(
   if (rule.amount.kind === "fixed") {
     return rule.amount.minor;
   }
-  const basisPoints = BigInt(Math.round(rule.amount.percent * 100));
-  const rawMinor = Number((BigInt(price) * basisPoints) / 10000n);
+  const { numerator, denominator } = parsePercentToExactRatio(
+    rule.amount.percent,
+  );
+  const rawMinor = Number((BigInt(price) * numerator) / denominator);
   if (rule.amount.maxMinor !== undefined) {
     return Math.min(rawMinor, rule.amount.maxMinor);
   }

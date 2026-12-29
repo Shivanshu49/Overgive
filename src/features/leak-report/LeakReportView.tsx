@@ -3,6 +3,7 @@
 import { Fragment, useMemo, useState } from "react";
 import {
   type Currency,
+  MAX_DOMAIN_MONEY_MINOR,
   formatMinorPlain,
   formatMoney,
   parseMoney,
@@ -227,7 +228,10 @@ export function LeakReportView({
 
   const handleFloorInput = (raw: string) => {
     setFloorText(raw);
-    const parsed = parseMoney(raw, { allowNegative: true });
+    const parsed = parseMoney(raw, {
+      allowNegative: true,
+      maxMinor: MAX_DOMAIN_MONEY_MINOR,
+    });
     if (parsed === null) {
       setFloorError("Enter a valid profit limit with up to 2 decimal places.");
       return;

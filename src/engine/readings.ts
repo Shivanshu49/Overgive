@@ -70,10 +70,12 @@ export function evaluateRuleReadings(
 
   for (const unclear of activeUnclear) {
     const nextCombos: Combo[] = [];
+    let stepTruncated = false;
     for (const existing of combos) {
       for (const reading of unclear.readings) {
         if (nextCombos.length >= MAX_READING_COMBINATIONS) {
           truncated = true;
+          stepTruncated = true;
           break;
         }
         nextCombos.push([
@@ -85,7 +87,7 @@ export function evaluateRuleReadings(
           },
         ]);
       }
-      if (truncated) {
+      if (stepTruncated) {
         break;
       }
     }

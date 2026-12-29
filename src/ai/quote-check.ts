@@ -3,13 +3,9 @@ import type {
   ExtractedRule,
   ExtractionResponse,
 } from "./extraction-schema";
+import type { RejectedExtractedRule } from "@/shared/agent-types";
 
-export interface RejectedExtractedRule {
-  agent: string;
-  quote: string;
-  rule: ExtractedRule["rule"];
-  reason: string;
-}
+export type { RejectedExtractedRule };
 
 export interface QuoteCheckResult {
   accepted: ExtractedRule[];

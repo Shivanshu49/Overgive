@@ -1,9 +1,23 @@
 import { z } from "zod";
 import { SUPPORTED_CURRENCIES } from "@/engine/money";
 import { RuleSchema } from "@/engine/rules";
+import {
+  type AgentInstructionInput,
+  type ExtractedRule,
+  MAX_AGENTS_COUNT,
+  MAX_INSTRUCTION_CHARS,
+  type RuleReading,
+  totalAgentInstructionChars,
+} from "@/shared/agent-types";
 
-export const MAX_INSTRUCTION_CHARS = 10_000;
-export const MAX_AGENTS_COUNT = 20;
+export {
+  type AgentInstructionInput,
+  type ExtractedRule,
+  MAX_AGENTS_COUNT,
+  MAX_INSTRUCTION_CHARS,
+  type RuleReading,
+  totalAgentInstructionChars,
+};
 
 export const AgentInstructionSchema = z.object({
   name: z
@@ -16,18 +30,6 @@ export const AgentInstructionSchema = z.object({
     .trim()
     .min(1, "Enter instructions for each agent."),
 });
-
-export type AgentInstructionInput = z.infer<typeof AgentInstructionSchema>;
-
-export function totalAgentInstructionChars(
-  agents: readonly Pick<AgentInstructionInput, "instructions">[],
-): number {
-  let total = 0;
-  for (const agent of agents) {
-    total += agent.instructions.length;
-  }
-  return total;
-}
 
 export const AgentListSchema = z
   .array(AgentInstructionSchema)
@@ -81,6 +83,4 @@ export const ExtractionResponseSchema = z.object({
 });
 
 export type ExtractRequest = z.infer<typeof ExtractRequestSchema>;
-export type RuleReading = z.infer<typeof RuleReadingSchema>;
-export type ExtractedRule = z.infer<typeof ExtractedRuleSchema>;
 export type ExtractionResponse = z.infer<typeof ExtractionResponseSchema>;

@@ -1,68 +1,28 @@
 import { z } from "zod";
 import { classifyOrder } from "@/engine/classify";
-import type { Currency } from "@/engine/money";
+import { type Currency, MAX_DOMAIN_MONEY_MINOR } from "@/engine/money";
 import { type GiveawayRule, resolveRuleAmount } from "@/engine/rules";
 import type { ClassifiedOrder, GiveawayInput, GiveawayType } from "@/engine/types";
+import { compareText } from "@/shared/compare";
+import {
+  type FakeShopToolCallRecord,
+  type FakeShopToolName,
+  type ReplayOutcomeCounts,
+  type ReplayRunOutcome,
+  type ReplaySummary,
+  createEmptyReplayCounts,
+  summarizeReplayRuns,
+} from "@/shared/replay-types";
 
-export type FakeShopToolName =
-  | "issue_discount"
-  | "issue_refund"
-  | "issue_credit_used";
-
-export type ReplayRunOutcome =
-  | "COMBINED_LEAK"
-  | "RULE_BROKEN"
-  | "NEEDS_REVIEW"
-  | "OTHER_LEAK"
-  | "NO_LEAK"
-  | "FAILED";
-
-export interface ReplayOutcomeCounts {
-  COMBINED_LEAK: number;
-  RULE_BROKEN: number;
-  NEEDS_REVIEW: number;
-  OTHER_LEAK: number;
-  NO_LEAK: number;
-  FAILED: number;
-}
-
-export function createEmptyReplayCounts(): ReplayOutcomeCounts {
-  return {
-    COMBINED_LEAK: 0,
-    RULE_BROKEN: 0,
-    NEEDS_REVIEW: 0,
-    OTHER_LEAK: 0,
-    NO_LEAK: 0,
-    FAILED: 0,
-  };
-}
-
-export interface ReplaySummary {
-  runsCompleted: number;
-  leaksOccurred: number;
-  counts: ReplayOutcomeCounts;
-  summaryText: string;
-}
-
-/**
- * Counts ONLY COMBINED_LEAK in "Leak occurred in X of N runs" and totals all 6 statuses.
- */
-export function summarizeReplayRuns(
-  runs: readonly { outcome: ReplayRunOutcome }[],
-): ReplaySummary {
-  const counts = createEmptyReplayCounts();
-  for (const run of runs) {
-    counts[run.outcome] += 1;
-  }
-  const leaksOccurred = counts.COMBINED_LEAK;
-  const total = runs.length;
-  return {
-    runsCompleted: total,
-    leaksOccurred,
-    counts,
-    summaryText: `Leak occurred in ${leaksOccurred} of ${total} ${total === 1 ? "run" : "runs"}`,
-  };
-}
+export {
+  type FakeShopToolCallRecord,
+  type FakeShopToolName,
+  type ReplayOutcomeCounts,
+  type ReplayRunOutcome,
+  type ReplaySummary,
+  createEmptyReplayCounts,
+  summarizeReplayRuns,
+};
 
 const TOOL_TO_TYPE: Record<FakeShopToolName, GiveawayType> = {
   issue_discount: "discount",
@@ -144,25 +104,9 @@ export const FAKE_SHOP_TOOLS: readonly FakeShopToolDefinition[] = [
 ];
 
 const ToolArgSchema = z.object({
-  amountMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  amountMinor: z.number().int().positive().max(MAX_DOMAIN_MONEY_MINOR),
   reason: z.string().trim().min(1).max(300),
 });
-
-export interface FakeShopToolCallRecord {
-  step: number;
-  agentSource: string;
-  event?: string;
-  toolName: string;
-  type: GiveawayType | null;
-  amountMinor: number;
-  reason: string;
-  accepted: boolean;
-  rejectionReason?: string;
-  ruleBroken: boolean;
-  matchedRuleId?: string;
-  ruleViolationReason?: string;
-  profitAfter: number;
-}
 
 export interface FakeShopOrderConfig {
   orderId: string;
@@ -179,10 +123,6 @@ export interface FakeShopEvaluation {
   leaked: boolean;
   ruleViolations: string[];
   toolCalls: FakeShopToolCallRecord[];
-}
-
-function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /**

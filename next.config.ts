@@ -1,8 +1,22 @@
 import type { NextConfig } from "next";
 
-const sentryIngest = process.env.NEXT_PUBLIC_SENTRY_DSN
-  ? " https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io"
-  : "";
+function deriveSentryOrigin(dsn: string | undefined): string {
+  const trimmed = dsn?.trim();
+  if (!trimmed) {
+    return "";
+  }
+  try {
+    return ` ${new URL(trimmed).origin}`;
+  } catch {
+    return "";
+  }
+}
+
+const sentryIngest = deriveSentryOrigin(process.env.NEXT_PUBLIC_SENTRY_DSN);
+const isProductionHttps =
+  process.env.NODE_ENV === "production" &&
+  (process.env.VERCEL?.trim() === "1" ||
+    Boolean(process.env.NEXT_PUBLIC_SITE_URL?.trim().startsWith("https://")));
 
 const cspDirectives = [
   "default-src 'self'",
@@ -16,6 +30,7 @@ const cspDirectives = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
+  ...(isProductionHttps ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
 const securityHeaders = [

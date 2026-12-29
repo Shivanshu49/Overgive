@@ -1,6 +1,7 @@
 import Papa from "papaparse";
 import {
   type Currency,
+  MAX_DOMAIN_MONEY_MINOR,
   isSupportedCurrency,
   parseMoney,
 } from "@/engine/money";
@@ -13,6 +14,8 @@ export type ImportFileKind = "orders" | "giveaways";
 
 export type RowProblemCode =
   | "MISSING_COLUMN"
+  | "DUPLICATE_COLUMN"
+  | "MALFORMED_CSV"
   | "MISSING_VALUE"
   | "INVALID_AMOUNT"
   | "INVALID_DATE"
@@ -59,6 +62,36 @@ export interface ImportSummary {
   currency: Currency | null;
 }
 
+export type DecodeUtf8Result =
+  | { ok: true; text: string }
+  | { ok: false; error: string };
+
+/**
+ * Strictly decodes an uploaded CSV byte buffer as UTF-8 and rejects binary NUL bytes.
+ */
+export function decodeUtf8CsvBuffer(buffer: ArrayBuffer): DecodeUtf8Result {
+  const bytes = new Uint8Array(buffer);
+  for (let i = 0; i < bytes.length; i += 1) {
+    if (bytes[i] === 0) {
+      return {
+        ok: false,
+        error:
+          "This file appears to be binary (contains NUL bytes), not a UTF-8 CSV file.",
+      };
+    }
+  }
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return { ok: true, text };
+  } catch {
+    return {
+      ok: false,
+      error:
+        "This file is not valid UTF-8 text. Export it as UTF-8 CSV and try again.",
+    };
+  }
+}
+
 const ORDER_REQUIRED_COLUMNS = [
   "order_id",
   "customer_id",
@@ -86,6 +119,10 @@ const GIVEAWAY_KNOWN_COLUMNS = new Set<string>(GIVEAWAY_REQUIRED_COLUMNS);
 
 const PII_COLUMN_RE =
   /(^|[_\-\s])(name|full[_\-\s]?name|first[_\-\s]?name|last[_\-\s]?name|email|e[_\-]?mail|phone|mobile|tel|address|street|zip|postal)([_\-\s]|$)/i;
+
+const EMAIL_VALUE_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_VALUE_RE = /^\+?(?:\d[\s()-]*){10,}$/;
+const FORMULA_PREFIX_RE = /^[\s\t\r\n]*[=+\-@]|^[\t\r\n]/;
 
 const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ISO_WITH_TZ_RE =
@@ -143,39 +180,82 @@ function isGiveawayType(value: string): value is GiveawayType {
   return value === "discount" || value === "refund" || value === "credit_used";
 }
 
-function parseCsvRows(csvText: string): {
+function looksLikePersonalIdentifier(value: string): boolean {
+  return EMAIL_VALUE_RE.test(value) || PHONE_VALUE_RE.test(value);
+}
+
+interface ParsedCsvResult {
   headers: string[];
   rows: Array<{ rowNumber: number; values: string[] }>;
-} {
+  exceededRowLimit: boolean;
+  syntaxErrors: Array<{ rowNumber: number; message: string }>;
+}
+
+/**
+ * Streams rows via Papa Parse's `step` callback and aborts immediately once non-empty
+ * data rows exceed MAX_CSV_ROWS, preventing browser OOM on adversarial high-row-count CSVs.
+ */
+function parseCsvRows(csvText: string): ParsedCsvResult {
   const withoutBom = csvText.replace(/^\uFEFF/, "");
-  const parsed = Papa.parse<string[]>(withoutBom, {
+  let headers: string[] | null = null;
+  const rows: Array<{ rowNumber: number; values: string[] }> = [];
+  const syntaxErrors: Array<{ rowNumber: number; message: string }> = [];
+  let physicalRow = 0;
+  let exceededRowLimit = false;
+
+  Papa.parse<string[]>(withoutBom, {
     header: false,
     skipEmptyLines: false,
+    step(results, parser) {
+      physicalRow += 1;
+
+      if (results.errors.length > 0) {
+        for (const err of results.errors) {
+          if (err.type === "Quotes" || err.type === "Delimiter") {
+            syntaxErrors.push({
+              rowNumber: physicalRow,
+              message: err.message || "Malformed CSV syntax.",
+            });
+          }
+        }
+      }
+
+      const cells = Array.isArray(results.data) ? results.data : [];
+      if (headers === null) {
+        headers = cells.map((h) => String(h ?? "").trim());
+        return;
+      }
+
+      const isCompletelyBlank =
+        cells.length === 0 ||
+        cells.every((cell) => String(cell ?? "").trim() === "");
+      if (isCompletelyBlank) {
+        return;
+      }
+
+      if (rows.length >= MAX_CSV_ROWS) {
+        exceededRowLimit = true;
+        rows.push({
+          rowNumber: physicalRow,
+          values: cells.map((c) => String(c ?? "").trim()),
+        });
+        parser.abort();
+        return;
+      }
+
+      rows.push({
+        rowNumber: physicalRow,
+        values: cells.map((c) => String(c ?? "").trim()),
+      });
+    },
   });
 
-  const rawRows = parsed.data;
-  if (rawRows.length === 0) {
-    return { headers: [], rows: [] };
-  }
-
-  const headerRaw = rawRows[0] ?? [];
-  const headers = headerRaw.map((h) => h.trim());
-
-  const rows: Array<{ rowNumber: number; values: string[] }> = [];
-  for (let i = 1; i < rawRows.length; i += 1) {
-    const cells = rawRows[i] ?? [];
-    const isCompletelyBlank =
-      cells.length === 0 || cells.every((cell) => cell.trim() === "");
-    if (isCompletelyBlank) {
-      continue;
-    }
-    rows.push({
-      rowNumber: i + 1, // Header is row 1
-      values: cells.map((c) => c.trim()),
-    });
-  }
-
-  return { headers, rows };
+  return {
+    headers: headers ?? [],
+    rows,
+    exceededRowLimit,
+    syntaxErrors,
+  };
 }
 
 function detectUnknownAndPii(
@@ -204,14 +284,7 @@ function detectUnknownAndPii(
 }
 
 export function sanitizeCsvCell(value: string): string {
-  if (
-    value.startsWith("=") ||
-    value.startsWith("+") ||
-    value.startsWith("-") ||
-    value.startsWith("@") ||
-    value.startsWith("\t") ||
-    value.startsWith("\r")
-  ) {
+  if (FORMULA_PREFIX_RE.test(value)) {
     return `'${value}`;
   }
   return value;
@@ -231,6 +304,26 @@ export function importCsvFiles(
   const problems: RowProblem[] = [];
   const piiWarnings: PiiColumnWarning[] = [];
   const unknownColumns = { orders: [] as string[], giveaways: [] as string[] };
+
+  if (ordersCsv.includes("\0")) {
+    problems.push({
+      file: "orders",
+      rowNumber: 1,
+      column: "",
+      code: "MALFORMED_CSV",
+      message: "orders.csv contains binary NUL bytes and is not a valid UTF-8 CSV file.",
+    });
+  }
+  if (giveawaysCsv.includes("\0")) {
+    problems.push({
+      file: "giveaways",
+      rowNumber: 1,
+      column: "",
+      code: "MALFORMED_CSV",
+      message:
+        "giveaways.csv contains binary NUL bytes and is not a valid UTF-8 CSV file.",
+    });
+  }
 
   const ordersBytes = new TextEncoder().encode(ordersCsv).byteLength;
   const giveawaysBytes = new TextEncoder().encode(giveawaysCsv).byteLength;
@@ -275,17 +368,65 @@ export function importCsvFiles(
   const parsedOrders = parseCsvRows(ordersCsv);
   const parsedGiveaways = parseCsvRows(giveawaysCsv);
 
+  for (const err of parsedOrders.syntaxErrors) {
+    problems.push({
+      file: "orders",
+      rowNumber: err.rowNumber,
+      column: "",
+      code: "MALFORMED_CSV",
+      message: `Malformed CSV in orders.csv at row ${err.rowNumber}: ${err.message}`,
+    });
+  }
+  for (const err of parsedGiveaways.syntaxErrors) {
+    problems.push({
+      file: "giveaways",
+      rowNumber: err.rowNumber,
+      column: "",
+      code: "MALFORMED_CSV",
+      message: `Malformed CSV in giveaways.csv at row ${err.rowNumber}: ${err.message}`,
+    });
+  }
+
+  const orderRequiredSet = new Set<string>(ORDER_REQUIRED_COLUMNS);
   const orderColIdx = new Map<string, number>();
   parsedOrders.headers.forEach((h, idx) => {
-    if (h && !orderColIdx.has(h)) {
-      orderColIdx.set(h, idx);
+    if (!h) {
+      return;
     }
+    if (orderColIdx.has(h)) {
+      if (orderRequiredSet.has(h) || h === "item_returned") {
+        problems.push({
+          file: "orders",
+          rowNumber: 1,
+          column: h,
+          code: "DUPLICATE_COLUMN",
+          message: `Duplicate column "${h}" in orders.csv. Keep each column once.`,
+        });
+      }
+      return;
+    }
+    orderColIdx.set(h, idx);
   });
+
+  const giveawayRequiredSet = new Set<string>(GIVEAWAY_REQUIRED_COLUMNS);
   const giveawayColIdx = new Map<string, number>();
   parsedGiveaways.headers.forEach((h, idx) => {
-    if (h && !giveawayColIdx.has(h)) {
-      giveawayColIdx.set(h, idx);
+    if (!h) {
+      return;
     }
+    if (giveawayColIdx.has(h)) {
+      if (giveawayRequiredSet.has(h)) {
+        problems.push({
+          file: "giveaways",
+          rowNumber: 1,
+          column: h,
+          code: "DUPLICATE_COLUMN",
+          message: `Duplicate column "${h}" in giveaways.csv. Keep each column once.`,
+        });
+      }
+      return;
+    }
+    giveawayColIdx.set(h, idx);
   });
 
   const orderUnknown = detectUnknownAndPii(
@@ -325,22 +466,25 @@ export function importCsvFiles(
     }
   }
 
-  if (parsedOrders.rows.length > MAX_CSV_ROWS) {
+  if (parsedOrders.exceededRowLimit || parsedOrders.rows.length > MAX_CSV_ROWS) {
     problems.push({
       file: "orders",
       rowNumber: MAX_CSV_ROWS + 2,
       column: "",
       code: "TOO_MANY_ROWS",
-      message: `orders.csv has ${parsedOrders.rows.length.toLocaleString()} rows, above the ${MAX_CSV_ROWS.toLocaleString()}-row limit.`,
+      message: `orders.csv exceeds the ${MAX_CSV_ROWS.toLocaleString()}-row limit. Split the file and try again.`,
     });
   }
-  if (parsedGiveaways.rows.length > MAX_CSV_ROWS) {
+  if (
+    parsedGiveaways.exceededRowLimit ||
+    parsedGiveaways.rows.length > MAX_CSV_ROWS
+  ) {
     problems.push({
       file: "giveaways",
       rowNumber: MAX_CSV_ROWS + 2,
       column: "",
       code: "TOO_MANY_ROWS",
-      message: `giveaways.csv has ${parsedGiveaways.rows.length.toLocaleString()} rows, above the ${MAX_CSV_ROWS.toLocaleString()}-row limit.`,
+      message: `giveaways.csv exceeds the ${MAX_CSV_ROWS.toLocaleString()}-row limit. Split the file and try again.`,
     });
   }
 
@@ -380,6 +524,7 @@ export function importCsvFiles(
   const validOrderById = new Map<string, OrderInput>();
   let expectedCurrency: Currency | null = null;
   let rejectedOrderCount = 0;
+  let customerIdLooksPersonal = false;
 
   for (let i = 0; i < parsedOrders.rows.length; i += 1) {
     const row = parsedOrders.rows[i]!;
@@ -488,7 +633,7 @@ export function importCsvFiles(
       rejectedOrderCount += 1;
       continue;
     }
-    const price = parseMoney(priceRaw);
+    const price = parseMoney(priceRaw, { maxMinor: MAX_DOMAIN_MONEY_MINOR });
     if (price === null || price < 0) {
       problems.push({
         file: "orders",
@@ -513,7 +658,7 @@ export function importCsvFiles(
       rejectedOrderCount += 1;
       continue;
     }
-    const cost = parseMoney(costRaw);
+    const cost = parseMoney(costRaw, { maxMinor: MAX_DOMAIN_MONEY_MINOR });
     if (cost === null || cost < 0) {
       problems.push({
         file: "orders",
@@ -561,6 +706,10 @@ export function importCsvFiles(
       expectedCurrency = currencyRaw;
     }
 
+    if (!customerIdLooksPersonal && looksLikePersonalIdentifier(customerId)) {
+      customerIdLooksPersonal = true;
+    }
+
     const order: OrderInput = {
       orderId,
       customerId,
@@ -572,6 +721,15 @@ export function importCsvFiles(
     };
     validOrders.push(order);
     validOrderById.set(orderId, order);
+  }
+
+  if (customerIdLooksPersonal) {
+    piiWarnings.push({
+      file: "orders",
+      column: "customer_id",
+      message:
+        'Some values in "customer_id" look like email addresses or phone numbers. Replace them with anonymous IDs (for example C-01) before sharing or keeping this file.',
+    });
   }
 
   // 2. Validate giveaways.csv in table column order
@@ -677,7 +835,7 @@ export function importCsvFiles(
       rejectedGiveawayCount += 1;
       continue;
     }
-    const amount = parseMoney(amountRaw);
+    const amount = parseMoney(amountRaw, { maxMinor: MAX_DOMAIN_MONEY_MINOR });
     if (amount === null || amount <= 0) {
       problems.push({
         file: "giveaways",

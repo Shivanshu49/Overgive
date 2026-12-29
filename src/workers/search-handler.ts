@@ -1,3 +1,4 @@
+import { evaluateRuleReadings } from "@/engine/readings";
 import { searchLossPaths } from "@/engine/search";
 import type {
   SearchWorkerMessage,
@@ -10,6 +11,16 @@ export function processSearchWorkerRequest(
   shouldCancel?: () => boolean,
 ): void {
   try {
+    if (request.kind === "readings") {
+      const comparison = evaluateRuleReadings(request.input);
+      emit({
+        type: "readings-result",
+        requestId: request.requestId,
+        comparison,
+      });
+      return;
+    }
+
     const result = searchLossPaths(request.input, {
       limitedBudget: request.limitedBudget,
       onProgress: (progress) => {

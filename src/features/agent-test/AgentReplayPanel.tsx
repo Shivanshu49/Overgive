@@ -5,14 +5,15 @@ import {
   type AgentInstructionInput,
   MAX_INSTRUCTION_CHARS,
   totalAgentInstructionChars,
-} from "@/ai/extraction-schema";
+} from "@/shared/agent-types";
 import {
   type FakeShopToolCallRecord,
   type ReplayOutcomeCounts,
+  type ReplayResultSource,
   type ReplayRunOutcome,
+  estimateReplayCost,
   summarizeReplayRuns,
-} from "@/ai/fake-shop";
-import type { ReplayResultSource } from "@/ai/replay";
+} from "@/shared/replay-types";
 import { type Currency, formatMoney } from "@/engine/money";
 import type { GiveawayRule } from "@/engine/rules";
 import type { SearchMatch } from "@/engine/search";
@@ -22,7 +23,6 @@ import {
   ChevronDownIcon,
 } from "@/features/shared/MotionIcons";
 import { useAnimatedDisclosure } from "@/features/shared/useDisclosureMotion";
-import { estimateReplayCost } from "./replay-cost";
 
 export interface ReplayRunView {
   runNumber: number;

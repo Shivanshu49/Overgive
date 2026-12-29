@@ -9,6 +9,11 @@ export function GET(): NextResponse {
       ok: true,
       service: "overgive",
     },
-    { status: 200 },
+    {
+      status: 200,
+      headers: {
+        "Cache-Control": "no-store",
+      },
+    },
   );
 }

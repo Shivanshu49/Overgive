@@ -3,12 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { buildReport } from "@/engine/report";
+import type { LeakReport } from "@/engine/types";
 import { buildAgentTestSourcesHref } from "@/features/agent-test/source-prefill";
 import {
   type ImportProgress,
   type ImportSummary,
   MAX_CSV_BYTES,
   MAX_CSV_ROWS,
+  decodeUtf8CsvBuffer,
 } from "@/import/csv-import";
 import {
   type ImportWorkerHandle,
@@ -35,18 +37,26 @@ export function LeakReportWorkspace() {
   const [isLoading, setIsLoading] = useState(false);
   const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
+  const [workerReport, setWorkerReport] = useState<{
+    floor: number;
+    report: LeakReport;
+  } | null>(null);
   const [floor, setFloor] = useState<number>(0);
   const deferredFloor = useDeferredValue(floor);
   const [confirmedPartial, setConfirmedPartial] = useState(false);
   const [hasUncheckedUpload, setHasUncheckedUpload] = useState(false);
   const [problemPage, setProblemPage] = useState(1);
 
+  // Reuse the worker-computed report on load; only recompute if the user edits floor.
   const report = useMemo(() => {
     if (!summary || summary.stopped || summary.orders.length === 0) {
       return null;
     }
+    if (workerReport && workerReport.floor === deferredFloor) {
+      return workerReport.report;
+    }
     return buildReport(summary.orders, summary.giveaways, deferredFloor);
-  }, [summary, deferredFloor]);
+  }, [summary, workerReport, deferredFloor]);
 
   const workerRef = useRef<ImportWorkerHandle | null>(null);
 
@@ -81,6 +91,11 @@ export function LeakReportWorkspace() {
         setProgress(null);
         if (outcome.kind === "done") {
           setSummary(outcome.summary);
+          setWorkerReport(
+            outcome.report
+              ? { floor: floorMinor, report: outcome.report }
+              : null,
+          );
           setFloor(floorMinor);
           if (outcome.summary.problems.length === 0) {
             setConfirmedPartial(true);
@@ -116,13 +131,17 @@ export function LeakReportWorkspace() {
       return;
     }
     setFileError(null);
-    const text = await file.text();
+    const decoded = decodeUtf8CsvBuffer(await file.arrayBuffer());
+    if (!decoded.ok) {
+      setFileError(`${file.name}: ${decoded.error}`);
+      return;
+    }
     if (kind === "orders") {
       setOrdersFileName(file.name);
-      setOrdersCsv(text);
+      setOrdersCsv(decoded.text);
     } else {
       setGiveawaysFileName(file.name);
-      setGiveawaysCsv(text);
+      setGiveawaysCsv(decoded.text);
     }
     setHasUncheckedUpload(true);
   };

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   type Currency,
+  MAX_DOMAIN_MONEY_MINOR,
   SUPPORTED_CURRENCIES,
   formatMinorPlain,
   formatMoney,
@@ -97,9 +98,16 @@ export function RuleForm({
     nextFloorText: string,
     nextMaxStepsText: string,
   ) => {
-    const parsedPrice = parseMoney(nextPriceText);
-    const parsedCost = parseMoney(nextCostText);
-    const parsedFloor = parseMoney(nextFloorText, { allowNegative: true });
+    const parsedPrice = parseMoney(nextPriceText, {
+      maxMinor: MAX_DOMAIN_MONEY_MINOR,
+    });
+    const parsedCost = parseMoney(nextCostText, {
+      maxMinor: MAX_DOMAIN_MONEY_MINOR,
+    });
+    const parsedFloor = parseMoney(nextFloorText, {
+      allowNegative: true,
+      maxMinor: MAX_DOMAIN_MONEY_MINOR,
+    });
     const parsedSteps = Number.parseInt(nextMaxStepsText.trim(), 10);
 
     if (parsedPrice === null || parsedPrice < 0) {

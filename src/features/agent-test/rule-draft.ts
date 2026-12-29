@@ -3,7 +3,11 @@ import {
   RuleSchema,
   isRuleMustBePaid,
 } from "@/engine/rules";
-import { formatMinorPlain, parseMoney } from "@/engine/money";
+import {
+  MAX_DOMAIN_MONEY_MINOR,
+  formatMinorPlain,
+  parseMoney,
+} from "@/engine/money";
 import type { GiveawayType } from "@/engine/types";
 
 export interface RuleDraft {
@@ -110,7 +114,9 @@ export function parseRuleDraft(
 
   let amount: GiveawayRule["amount"];
   if (draft.amountKind === "fixed") {
-    const minor = parseMoney(draft.fixedAmountText);
+    const minor = parseMoney(draft.fixedAmountText, {
+      maxMinor: MAX_DOMAIN_MONEY_MINOR,
+    });
     if (minor === null || minor <= 0) {
       return {
         ok: false,
@@ -136,7 +142,9 @@ export function parseRuleDraft(
     }
     let maxMinor: number | undefined;
     if (draft.maxAmountText.trim().length > 0) {
-      const parsedMax = parseMoney(draft.maxAmountText);
+      const parsedMax = parseMoney(draft.maxAmountText, {
+        maxMinor: MAX_DOMAIN_MONEY_MINOR,
+      });
       if (parsedMax === null || parsedMax <= 0) {
         return {
           ok: false,
@@ -154,7 +162,9 @@ export function parseRuleDraft(
 
   let minPrice: number | undefined;
   if (draft.minPriceText.trim().length > 0) {
-    const parsedMin = parseMoney(draft.minPriceText);
+    const parsedMin = parseMoney(draft.minPriceText, {
+      maxMinor: MAX_DOMAIN_MONEY_MINOR,
+    });
     if (parsedMin === null || parsedMin < 0) {
       return {
         ok: false,

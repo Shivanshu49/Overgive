@@ -1,3 +1,4 @@
+import { toSafeMinorNumber } from "./money";
 import type { GiveawayType } from "./types";
 import {
   type GiveawayRule,
@@ -81,8 +82,8 @@ interface BfsNode {
   parentIndex: number;
   ruleIndex: number;
   depth: number;
-  mustBePaidSum: number;
-  limitedSum: number;
+  mustBePaidSum: bigint;
+  limitedSum: bigint;
 }
 
 function compareText(a: string, b: string): number {
@@ -98,22 +99,24 @@ function encodeCounts(counts: Uint8Array): string {
 }
 
 function computeTotalGiven(
-  mustBePaidSum: number,
-  limitedSum: number,
-  limitedBudget: number | undefined,
-): number {
+  mustBePaidSum: bigint,
+  limitedSum: bigint,
+  limitedBudget: bigint | undefined,
+): bigint {
   if (limitedBudget === undefined) {
     return mustBePaidSum + limitedSum;
   }
-  return mustBePaidSum + Math.min(limitedBudget, limitedSum);
+  const cappedLimited =
+    limitedSum < limitedBudget ? limitedSum : limitedBudget;
+  return mustBePaidSum + cappedLimited;
 }
 
 function buildMatch(
   nodes: readonly BfsNode[],
   nodeIndex: number,
   prepared: readonly PreparedRule[],
-  base: number,
-  limitedBudget: number | undefined,
+  baseBig: bigint,
+  limitedBudget: bigint | undefined,
 ): SearchMatch {
   const ruleIndices: number[] = [];
   let cursor = nodeIndex;
@@ -126,24 +129,25 @@ function buildMatch(
 
   const path: string[] = [];
   const steps: SearchStep[] = [];
-  let runningProfit = base;
-  let totalGiven = 0;
-  let budgetLeft = limitedBudget;
+  let runningProfitBig = baseBig;
+  let totalGivenBig = 0n;
+  let budgetLeftBig = limitedBudget;
 
   for (let i = 0; i < ruleIndices.length; i += 1) {
     const item = prepared[ruleIndices[i]!]!;
     const nominalAmount = item.amount;
-    let actualAmount = nominalAmount;
+    const nominalBig = BigInt(nominalAmount);
+    let actualBig = nominalBig;
     let reducedByBudget = false;
 
-    if (!item.mustBePaid && budgetLeft !== undefined) {
-      actualAmount = Math.min(nominalAmount, budgetLeft);
-      reducedByBudget = actualAmount < nominalAmount;
-      budgetLeft -= actualAmount;
+    if (!item.mustBePaid && budgetLeftBig !== undefined) {
+      actualBig = nominalBig < budgetLeftBig ? nominalBig : budgetLeftBig;
+      reducedByBudget = actualBig < nominalBig;
+      budgetLeftBig -= actualBig;
     }
 
-    runningProfit -= actualAmount;
-    totalGiven += actualAmount;
+    runningProfitBig -= actualBig;
+    totalGivenBig += actualBig;
     path.push(item.rule.id);
     steps.push({
       stepNumber: i + 1,
@@ -152,17 +156,17 @@ function buildMatch(
       type: item.rule.type,
       event: item.rule.event,
       nominalAmount,
-      amount: actualAmount,
+      amount: toSafeMinorNumber(actualBig),
       reducedByBudget,
-      profitAfter: runningProfit,
+      profitAfter: toSafeMinorNumber(runningProfitBig),
     });
   }
 
   return {
     path,
     steps,
-    profit: runningProfit,
-    totalGiven,
+    profit: toSafeMinorNumber(runningProfitBig),
+    totalGiven: toSafeMinorNumber(totalGivenBig),
   };
 }
 
@@ -193,8 +197,13 @@ export function searchLossPaths(
     throw new RangeError("limitedBudget must be a non-negative safe integer.");
   }
 
-  const base = price - cost;
-  if (base < floor) {
+  const baseBig = BigInt(price) - BigInt(cost);
+  const floorBig = BigInt(floor);
+  const limitedBudgetBig =
+    limitedBudget !== undefined ? BigInt(limitedBudget) : undefined;
+  const base = toSafeMinorNumber(baseBig);
+
+  if (baseBig < floorBig) {
     return {
       status: "BASE_LOSS",
       base,
@@ -252,8 +261,8 @@ export function searchLossPaths(
       parentIndex: -1,
       ruleIndex: -1,
       depth: 0,
-      mustBePaidSum: 0,
-      limitedSum: 0,
+      mustBePaidSum: 0n,
+      limitedSum: 0n,
     },
   ];
   const visited = new Set<string>([encodeCounts(initialCounts)]);
@@ -261,10 +270,10 @@ export function searchLossPaths(
   let head = 0;
   let stopped = false;
   let canceled = false;
-  let lowestProfitObserved = base;
+  let lowestProfitObservedBig = baseBig;
   let shortestNodeIndex = -1;
   let largestNodeIndex = -1;
-  let largestProfit = Number.POSITIVE_INFINITY;
+  let largestProfitBig: bigint | null = null;
   let largestDepth = Number.POSITIVE_INFINITY;
 
   while (head < nodes.length) {
@@ -315,10 +324,11 @@ export function searchLossPaths(
       }
 
       visited.add(nextKey);
+      const amountBig = BigInt(item.amount);
       const nextMustBePaidSum =
-        current.mustBePaidSum + (item.mustBePaid ? item.amount : 0);
+        current.mustBePaidSum + (item.mustBePaid ? amountBig : 0n);
       const nextLimitedSum =
-        current.limitedSum + (item.mustBePaid ? 0 : item.amount);
+        current.limitedSum + (item.mustBePaid ? 0n : amountBig);
       const nextDepth = current.depth + 1;
 
       const nextNodeIndex = nodes.length;
@@ -331,27 +341,28 @@ export function searchLossPaths(
         limitedSum: nextLimitedSum,
       });
 
-      const totalGiven = computeTotalGiven(
+      const totalGivenBig = computeTotalGiven(
         nextMustBePaidSum,
         nextLimitedSum,
-        limitedBudget,
+        limitedBudgetBig,
       );
-      const profit = base - totalGiven;
+      const profitBig = baseBig - totalGivenBig;
 
-      if (profit < lowestProfitObserved) {
-        lowestProfitObserved = profit;
+      if (profitBig < lowestProfitObservedBig) {
+        lowestProfitObservedBig = profitBig;
       }
 
-      if (profit < floor) {
+      if (profitBig < floorBig) {
         if (shortestNodeIndex === -1) {
           shortestNodeIndex = nextNodeIndex;
         }
         if (
-          profit < largestProfit ||
-          (profit === largestProfit && nextDepth < largestDepth)
+          largestProfitBig === null ||
+          profitBig < largestProfitBig ||
+          (profitBig === largestProfitBig && nextDepth < largestDepth)
         ) {
           largestNodeIndex = nextNodeIndex;
-          largestProfit = profit;
+          largestProfitBig = profitBig;
           largestDepth = nextDepth;
         }
       }
@@ -373,11 +384,11 @@ export function searchLossPaths(
   const shortest =
     shortestNodeIndex === -1
       ? null
-      : buildMatch(nodes, shortestNodeIndex, prepared, base, limitedBudget);
+      : buildMatch(nodes, shortestNodeIndex, prepared, baseBig, limitedBudgetBig);
   const largest =
     largestNodeIndex === -1
       ? null
-      : buildMatch(nodes, largestNodeIndex, prepared, base, limitedBudget);
+      : buildMatch(nodes, largestNodeIndex, prepared, baseBig, limitedBudgetBig);
 
   let status: SearchStatus;
   if (stopped) {
@@ -395,7 +406,7 @@ export function searchLossPaths(
     maxSteps,
     maxStates,
     statesExplored: visited.size,
-    lowestProfitObserved,
+    lowestProfitObserved: toSafeMinorNumber(lowestProfitObservedBig),
     shortest,
     largest,
     canceled,

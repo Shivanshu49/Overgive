@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type Currency, formatMoney } from "@/engine/money";
-import {
-  type UnclearRuleSpec,
-  evaluateRuleReadings,
+import type {
+  ReadingsComparisonResult,
+  UnclearRuleSpec,
 } from "@/engine/readings";
 import type { GiveawayRule } from "@/engine/rules";
+import { runReadingsInWorker } from "@/workers/search-client";
 import { describeProfitOutcome } from "./search-copy";
 
 export interface ReadingsComparisonPanelProps {
@@ -30,11 +31,35 @@ export function ReadingsComparisonPanel({
   rules,
   unclearRules,
 }: ReadingsComparisonPanelProps) {
-  const comparison = useMemo(() => {
-    if (unclearRules.length === 0) {
-      return null;
+  const hasUnclear = unclearRules.length > 0;
+
+  const readingsKey = useMemo(
+    () =>
+      hasUnclear
+        ? JSON.stringify({
+            price,
+            cost,
+            floor,
+            maxSteps,
+            events,
+            rules,
+            unclearRules,
+          })
+        : "",
+    [hasUnclear, price, cost, floor, maxSteps, events, rules, unclearRules],
+  );
+
+  const [workerState, setWorkerState] = useState<{
+    key: string;
+    comparison: ReadingsComparisonResult;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!hasUnclear) {
+      return;
     }
-    return evaluateRuleReadings({
+    let active = true;
+    const handle = runReadingsInWorker({
       product: { price, cost },
       floor,
       events,
@@ -42,10 +67,50 @@ export function ReadingsComparisonPanel({
       baseRules: rules,
       unclearRules,
     });
-  }, [price, cost, floor, events, maxSteps, rules, unclearRules]);
+
+    handle.promise
+      .then((outcome) => {
+        if (!active || outcome.kind !== "done") {
+          return;
+        }
+        setWorkerState({ key: readingsKey, comparison: outcome.comparison });
+      })
+      .catch(() => {
+        // Worker error leaves loading state gracefully without crashing the page
+      });
+
+    return () => {
+      active = false;
+      handle.cancel();
+    };
+  }, [hasUnclear, price, cost, floor, maxSteps, events, rules, unclearRules, readingsKey]);
+
+  if (!hasUnclear) {
+    return null;
+  }
+
+  const comparison =
+    workerState?.key === readingsKey ? workerState.comparison : null;
 
   if (!comparison) {
-    return null;
+    return (
+      <section
+        className="cf-panel cf-reveal p-5 sm:p-6"
+        aria-label="Possible readings comparison"
+        data-testid="readings-comparison-panel"
+        role="status"
+        aria-live="polite"
+      >
+        <h2 className="text-lg font-semibold">Unclear rule readings</h2>
+        <p className="mt-1 text-sm" style={{ color: "var(--ink-secondary)" }}>
+          Evaluating possible rule readings in background worker...
+        </p>
+        <div className="mt-4 space-y-2" aria-hidden="true">
+          <div className="cf-skeleton-bar h-4 w-3/4" />
+          <div className="cf-skeleton-bar h-4 w-1/2" />
+        </div>
+      </section>
+    );
   }
 
   const summaryText =
