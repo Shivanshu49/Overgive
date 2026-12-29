@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { AgentInstructionInput } from "@/ai/extraction-schema";
+import {
+  type AgentInstructionInput,
+  MAX_INSTRUCTION_CHARS,
+  totalAgentInstructionChars,
+} from "@/ai/extraction-schema";
 import type { RejectedExtractedRule } from "@/ai/quote-check";
 import type { Currency } from "@/engine/money";
 import type { GiveawayRule } from "@/engine/rules";
@@ -106,6 +110,9 @@ export function AgentTestWorkspace({
 
   const [isSearching, setIsSearching] = useState(false);
   const [progress, setProgress] = useState<SearchProgress | null>(null);
+  const [isInstructionEditing, setIsInstructionEditing] = useState(false);
+  const [isRuleEditorOpen, setIsRuleEditorOpen] = useState(false);
+  const [hasReplayResult, setHasReplayResult] = useState(false);
   const [result, setResult] = useState<SearchResult | null>(() =>
     autoRunOnMount
       ? searchLossPaths({
@@ -122,6 +129,62 @@ export function AgentTestWorkspace({
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const unclearRules = useMemo(
+    () =>
+      reviewItems
+        .filter((r) => r.confirmed && r.readings.length >= 2)
+        .map((r) => ({
+          ruleId: r.rule.id,
+          quote: r.quote,
+          readings: r.readings,
+        })),
+    [reviewItems],
+  );
+
+  const unconfirmedCount = useMemo(
+    () => countUnconfirmedRules(reviewItems),
+    [reviewItems],
+  );
+
+  const canRunReplay = useMemo(() => {
+    const targetPath = result?.shortest ?? null;
+    const validAgents = agents.filter(
+      (a) => a.name.trim().length > 0 && a.instructions.trim().length > 0,
+    );
+    if (
+      !targetPath ||
+      targetPath.steps.length === 0 ||
+      validAgents.length === 0 ||
+      rules.length === 0
+    ) {
+      return false;
+    }
+    if (totalAgentInstructionChars(validAgents) > MAX_INSTRUCTION_CHARS) {
+      return false;
+    }
+    const agentNames = new Set(validAgents.map((a) => a.name.trim()));
+    return targetPath.steps.every((step) => agentNames.has(step.source));
+  }, [result, agents, rules]);
+
+  // Von Restorff effect: keep strictly one primary CTA visible on screen at any time.
+  const activePrimaryCta:
+    | "instruction-edit"
+    | "confirm-rule"
+    | "prefill"
+    | "rule-edit"
+    | "run-replay"
+    | "find-loss-path" = isInstructionEditing
+    ? "instruction-edit"
+    : unconfirmedCount > 0
+      ? "confirm-rule"
+      : hasInitialPrefill
+        ? "prefill"
+        : isRuleEditorOpen
+          ? "rule-edit"
+          : result !== null && canRunReplay && !hasReplayResult
+            ? "run-replay"
+            : "find-loss-path";
+
   const workerHandleRef = useRef<SearchWorkerHandle | null>(null);
 
   const handleCancelSearch = useCallback(() => {
@@ -129,6 +192,11 @@ export function AgentTestWorkspace({
     workerHandleRef.current = null;
     setIsSearching(false);
     setProgress(null);
+  }, []);
+
+  const clearResult = useCallback(() => {
+    setResult(null);
+    setHasReplayResult(false);
   }, []);
 
   const executeSearch = useCallback(
@@ -144,6 +212,7 @@ export function AgentTestWorkspace({
       setIsSearching(true);
       setErrorMessage(null);
       setProgress(null);
+      setHasReplayResult(false);
 
       const handle = runSearchInWorker(
         {
@@ -217,8 +286,10 @@ export function AgentTestWorkspace({
           </p>
 
           <div className="mt-4 space-y-4">
-            {prefilledDrafts.map((draft) => {
+            {prefilledDrafts.map((draft, draftIndex) => {
               const sourceKey = draft.source;
+              const isPrimaryPrefill =
+                activePrimaryCta === "prefill" && draftIndex === 0;
               const updateDraft = (patch: Partial<RuleDraft>) => {
                 setDraftOverrides((prev) => ({
                   ...prev,
@@ -297,7 +368,7 @@ export function AgentTestWorkspace({
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
-                      className="cf-btn cf-btn-primary px-3 text-sm"
+                      className={`cf-btn ${isPrimaryPrefill ? "cf-btn-primary" : "cf-btn-secondary"} px-3 text-sm`}
                       onClick={() => {
                         const existingOtherIds = rules
                           .filter((r) => r.id !== draft.id)
@@ -330,7 +401,7 @@ export function AgentTestWorkspace({
                           delete copy[sourceKey];
                           return copy;
                         });
-                        setResult(null);
+                        clearResult();
                       }}
                     >
                       Add {draft.source} rule
@@ -364,20 +435,22 @@ export function AgentTestWorkspace({
           onReviewItemsChange={(nextItems) => {
             setReviewItems(nextItems);
             if (countUnconfirmedRules(nextItems) > 0) {
-              setResult(null);
+              clearResult();
             }
           }}
           unparsed={unparsed}
           onUnparsedChange={setUnparsed}
           rejectedRules={rejectedRules}
           onRejectedRulesChange={setRejectedRules}
+          isConfirmPrimary={activePrimaryCta === "confirm-rule"}
+          onEditingChange={setIsInstructionEditing}
           onApplyConfirmedRules={(confirmedRules) => {
             setRules(confirmedRules);
             const nextEvents = Array.from(
               new Set([...events, ...confirmedRules.map((r) => r.event)]),
             );
             setEvents(nextEvents);
-            setResult(null);
+            clearResult();
           }}
         />
       </div>
@@ -402,43 +475,64 @@ export function AgentTestWorkspace({
           setCost(next.cost);
           setFloor(next.floor);
           setMaxSteps(next.maxSteps);
-          setResult(null);
+          clearResult();
         }}
         onEventsChange={(nextEvents) => {
           setEvents(nextEvents);
-          setResult(null);
+          clearResult();
         }}
         onRulesChange={(nextRules) => {
           setRules(nextRules);
-          setResult(null);
+          clearResult();
         }}
         onRunSearch={() =>
           executeSearch({ price, cost, floor, maxSteps, events, rules })
         }
         isSearching={isSearching}
+        isPrimarySearchCta={activePrimaryCta === "find-loss-path"}
+        onEditorOpenChange={setIsRuleEditorOpen}
       />
 
       {isSearching && (
         <div
-          className="cf-panel mt-6 flex flex-wrap items-center justify-between gap-3 p-5"
+          className="cf-panel cf-origin-top mt-6 space-y-4 p-5"
           role="status"
           aria-live="polite"
         >
-          <div>
-            <p className="font-medium">Searching rule combinations...</p>
-            <p className="text-sm" style={{ color: "var(--ink-secondary)" }}>
-              {progress
-                ? `${progress.statesExplored.toLocaleString()} states checked (step ${progress.currentDepth} of ${progress.maxSteps})`
-                : "Starting search in background worker"}
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-medium">Searching rule combinations...</p>
+              <p className="text-sm" style={{ color: "var(--ink-secondary)" }}>
+                {progress
+                  ? `${progress.statesExplored.toLocaleString()} states checked (step ${progress.currentDepth} of ${progress.maxSteps})`
+                  : "Starting search in background worker"}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="cf-btn cf-btn-secondary"
+              onClick={handleCancelSearch}
+            >
+              Cancel search
+            </button>
           </div>
-          <button
-            type="button"
-            className="cf-btn cf-btn-secondary"
-            onClick={handleCancelSearch}
-          >
-            Cancel search
-          </button>
+          <div className="cf-progress-track" aria-hidden="true">
+            <div
+              className="cf-progress-fill"
+              style={{
+                transform: `scaleX(${
+                  progress && progress.maxSteps > 0
+                    ? Math.min(1, Math.max(0.08, progress.currentDepth / progress.maxSteps))
+                    : 0.12
+                })`,
+              }}
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" aria-hidden="true">
+            <div className="cf-skeleton-bar h-3.5 w-3/4" />
+            <div className="cf-skeleton-bar h-3.5 w-2/3" />
+            <div className="cf-skeleton-bar h-3.5 w-1/2" />
+          </div>
         </div>
       )}
 
@@ -472,13 +566,7 @@ export function AgentTestWorkspace({
             maxSteps={maxSteps}
             events={events}
             rules={rules}
-            unclearRules={reviewItems
-              .filter((r) => r.confirmed && r.readings.length >= 2)
-              .map((r) => ({
-                ruleId: r.rule.id,
-                quote: r.quote,
-                readings: r.readings,
-              }))}
+            unclearRules={unclearRules}
           />
           <SharedLimitPanel
             currency={currency}
@@ -498,6 +586,8 @@ export function AgentTestWorkspace({
             confirmedRules={rules}
             targetPath={result.shortest}
             recordedExample={autoRunOnMount ? SAMPLE_RECORDED_REPLAY : null}
+            isPrimaryCta={activePrimaryCta === "run-replay"}
+            onHasReplayResultChange={setHasReplayResult}
           />
         </div>
       )}

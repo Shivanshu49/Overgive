@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { buildReport } from "@/engine/report";
 import { buildAgentTestSourcesHref } from "@/features/agent-test/source-prefill";
 import {
@@ -36,15 +36,17 @@ export function LeakReportWorkspace() {
   const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [floor, setFloor] = useState<number>(0);
+  const deferredFloor = useDeferredValue(floor);
   const [confirmedPartial, setConfirmedPartial] = useState(false);
+  const [hasUncheckedUpload, setHasUncheckedUpload] = useState(false);
   const [problemPage, setProblemPage] = useState(1);
 
   const report = useMemo(() => {
     if (!summary || summary.stopped || summary.orders.length === 0) {
       return null;
     }
-    return buildReport(summary.orders, summary.giveaways, floor);
-  }, [summary, floor]);
+    return buildReport(summary.orders, summary.giveaways, deferredFloor);
+  }, [summary, deferredFloor]);
 
   const workerRef = useRef<ImportWorkerHandle | null>(null);
 
@@ -60,6 +62,7 @@ export function LeakReportWorkspace() {
     setFileError(null);
     setProgress(null);
     setConfirmedPartial(false);
+    setHasUncheckedUpload(false);
     setProblemPage(1);
 
     const handle = runImportInWorker(
@@ -121,6 +124,7 @@ export function LeakReportWorkspace() {
       setGiveawaysFileName(file.name);
       setGiveawaysCsv(text);
     }
+    setHasUncheckedUpload(true);
   };
 
   const handleAnalyzeUploaded = () => {
@@ -138,6 +142,27 @@ export function LeakReportWorkspace() {
     setGiveawaysCsv(SAMPLE_GIVEAWAYS_CSV);
     runImport(SAMPLE_ORDERS_CSV, SAMPLE_GIVEAWAYS_CSV, 0);
   };
+
+  const needsPartialConfirm = Boolean(
+    summary &&
+      summary.problems.length > 0 &&
+      !summary.stopped &&
+      summary.validOrderCount > 0 &&
+      !confirmedPartial,
+  );
+
+  // Von Restorff effect: keep strictly one primary CTA on screen in every state.
+  const activePrimaryCta:
+    | "continue-valid"
+    | "check-uploaded"
+    | "test-top-group"
+    | "load-sample" = needsPartialConfirm
+    ? "continue-valid"
+    : ordersCsv && giveawaysCsv && (hasUncheckedUpload || !summary)
+      ? "check-uploaded"
+      : report && confirmedPartial && report.groups.length > 0
+        ? "test-top-group"
+        : "load-sample";
 
   const totalProblemPages = summary
     ? Math.max(1, Math.ceil(summary.problems.length / PROBLEMS_PER_PAGE))
@@ -172,7 +197,7 @@ export function LeakReportWorkspace() {
           </div>
           <button
             type="button"
-            className="cf-btn cf-btn-primary"
+            className={`cf-btn ${activePrimaryCta === "load-sample" ? "cf-btn-primary" : "cf-btn-secondary"}`}
             onClick={handleLoadSample}
             disabled={isLoading}
           >
@@ -204,7 +229,7 @@ export function LeakReportWorkspace() {
               id="cf-orders-file"
               type="file"
               accept=".csv,text/csv,text/plain"
-              className="mt-3 block w-full text-sm"
+              className="cf-file-input mt-3 block w-full text-sm"
               onChange={(e) => void handleFilePick("orders", e.target.files?.[0])}
             />
             {ordersFileName && (
@@ -234,7 +259,7 @@ export function LeakReportWorkspace() {
               id="cf-giveaways-file"
               type="file"
               accept=".csv,text/csv,text/plain"
-              className="mt-3 block w-full text-sm"
+              className="cf-file-input mt-3 block w-full text-sm"
               onChange={(e) =>
                 void handleFilePick("giveaways", e.target.files?.[0])
               }
@@ -259,7 +284,7 @@ export function LeakReportWorkspace() {
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <button
             type="button"
-            className="cf-btn cf-btn-secondary"
+            className={`cf-btn ${activePrimaryCta === "check-uploaded" ? "cf-btn-primary" : "cf-btn-secondary"}`}
             disabled={isLoading || !ordersCsv || !giveawaysCsv}
             onClick={handleAnalyzeUploaded}
           >
@@ -285,25 +310,42 @@ export function LeakReportWorkspace() {
           <div
             role="status"
             aria-live="polite"
-            className="cf-subtle mt-4 flex flex-wrap items-center justify-between gap-3 p-4 text-sm"
+            className="cf-subtle cf-origin-top mt-4 space-y-3 p-4 text-sm"
           >
-            <span>
-              {progress
-                ? `Reading ${progress.phase}.csv: ${progress.processedRows.toLocaleString()} of ${progress.totalRows.toLocaleString()} rows`
-                : "Parsing CSV files in background worker..."}
-            </span>
-            <button
-              type="button"
-              className="cf-btn cf-btn-secondary px-3 text-xs"
-              onClick={() => {
-                workerRef.current?.cancel();
-                workerRef.current = null;
-                setIsLoading(false);
-                setProgress(null);
-              }}
-            >
-              Cancel
-            </button>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span>
+                {progress
+                  ? `Reading ${progress.phase}.csv: ${progress.processedRows.toLocaleString()} of ${progress.totalRows.toLocaleString()} rows`
+                  : "Parsing CSV files in background worker..."}
+              </span>
+              <button
+                type="button"
+                className="cf-btn cf-btn-secondary px-3 text-xs"
+                onClick={() => {
+                  workerRef.current?.cancel();
+                  workerRef.current = null;
+                  setIsLoading(false);
+                  setProgress(null);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+            <div className="cf-progress-track" aria-hidden="true">
+              <div
+                className="cf-progress-fill"
+                style={{
+                  transform: `scaleX(${
+                    progress && progress.totalRows > 0
+                      ? Math.min(
+                          1,
+                          Math.max(0.08, progress.processedRows / progress.totalRows),
+                        )
+                      : 0.14
+                  })`,
+                }}
+              />
+            </div>
           </div>
         )}
       </section>
@@ -397,7 +439,7 @@ export function LeakReportWorkspace() {
               <h3 className="text-sm font-semibold">
                 Row problems ({summary.problems.length.toLocaleString()})
               </h3>
-              <div className="mt-2 overflow-x-auto">
+              <div className="cf-scroll-x mt-2">
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
                     <tr
@@ -477,7 +519,7 @@ export function LeakReportWorkspace() {
                   </p>
                   <button
                     type="button"
-                    className="cf-btn cf-btn-primary"
+                    className={`cf-btn ${activePrimaryCta === "continue-valid" ? "cf-btn-primary" : "cf-btn-secondary"}`}
                     onClick={() => setConfirmedPartial(true)}
                   >
                     Continue with {summary.validOrderCount} valid orders
@@ -504,6 +546,7 @@ export function LeakReportWorkspace() {
           <LeakReportView
             report={report}
             onFloorChange={setFloor}
+            isTopGroupPrimary={activePrimaryCta === "test-top-group"}
             onOpenSourcesInAgentTest={(sources) => {
               router.push(buildAgentTestSourcesHref(sources));
             }}

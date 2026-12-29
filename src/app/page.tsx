@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowRightIcon } from "@/features/shared/MotionIcons";
 
 export default function HomePage() {
   return (
@@ -20,7 +21,8 @@ export default function HomePage() {
               href="/agent-test/sample"
               className="cf-btn cf-btn-primary px-6 text-base"
             >
-              Test sample agents
+              <span>Test sample agents</span>
+              <ArrowRightIcon />
             </Link>
             <Link
               href="/leak-report"
@@ -37,7 +39,7 @@ export default function HomePage() {
 
         <aside
           aria-label="Worked example"
-          className="cf-panel p-5 sm:p-6 lg:col-span-5"
+          className="cf-panel cf-elevated p-5 sm:p-6 lg:col-span-5"
         >
           <h2 className="text-base font-semibold">How three valid rules lose money</h2>
           <table className="mt-4 w-full border-collapse text-sm">

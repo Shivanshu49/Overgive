@@ -3,6 +3,7 @@
 import { type Currency, formatMoney } from "@/engine/money";
 import type { SearchMatch, SearchResult } from "@/engine/search";
 import type { GiveawayType } from "@/engine/types";
+import { AlertIcon, CheckIcon } from "@/features/shared/MotionIcons";
 import { describeProfitOutcome, describeSearchHeadline } from "./search-copy";
 
 export interface SearchResultViewProps {
@@ -63,7 +64,7 @@ function PathTable({
         </p>
       </div>
 
-      <div className="mt-4 overflow-x-auto">
+      <div className="cf-scroll-x mt-4">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             <tr
@@ -98,11 +99,12 @@ function PathTable({
             {match.steps.map((step, index) => {
               const belowFloor = step.profitAfter < floor;
               const isLoss = step.profitAfter < 0;
-              const staggerMs = Math.min(index * 35, 280);
+              // Cap stagger at 240ms + 160ms duration = 400ms total (< 500ms limit).
+              const staggerMs = Math.min(index * 35, 240);
               return (
                 <tr
                   key={`${step.stepNumber}-${step.ruleId}`}
-                  className="cf-reveal"
+                  className="cf-stagger-item"
                   style={{
                     borderBottom: "1px solid var(--border-subtle)",
                     animationDelay: `${staggerMs}ms`,
@@ -199,12 +201,12 @@ export function SearchResultView({
 
   return (
     <section
-      className="cf-reveal space-y-5"
+      className="cf-peak-reveal space-y-5"
       aria-label={heading}
       data-testid="search-result-view"
     >
       <div
-        className="rounded-lg border p-5 sm:p-6"
+        className="cf-elevated rounded-lg border p-5 sm:p-6"
         style={{
           backgroundColor: toneStyles.bg,
           borderColor: toneStyles.border,
@@ -215,14 +217,15 @@ export function SearchResultView({
             {headline.title}
           </h2>
           <span
-            className="rounded border px-2.5 py-1 text-xs font-medium"
+            className="cf-pop inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium"
             style={{
               borderColor: toneStyles.border,
               color: toneStyles.ink,
               backgroundColor: "var(--surface-panel)",
             }}
           >
-            {toneStyles.badge}
+            {headline.tone === "ok" ? <CheckIcon /> : <AlertIcon />}
+            <span>{toneStyles.badge}</span>
           </span>
         </div>
         <p className="mt-2 text-sm" style={{ color: "var(--ink-primary)" }}>

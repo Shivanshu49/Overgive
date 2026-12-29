@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowRightIcon } from "@/features/shared/MotionIcons";
 
 export default function NotFoundPage() {
   return (
@@ -9,7 +10,8 @@ export default function NotFoundPage() {
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
         <Link href="/agent-test/sample" className="cf-btn cf-btn-primary">
-          Test sample agents
+          <span>Test sample agents</span>
+          <ArrowRightIcon />
         </Link>
         <Link href="/" className="cf-btn cf-btn-secondary">
           Go to Start

@@ -59,7 +59,7 @@ export function ReadingsComparisonPanel({
 
   return (
     <section
-      className="cf-panel p-5 sm:p-6"
+      className="cf-panel cf-reveal p-5 sm:p-6"
       aria-label="Possible readings comparison"
       data-testid="readings-comparison-panel"
     >
@@ -68,7 +68,7 @@ export function ReadingsComparisonPanel({
         {summaryText}
       </p>
 
-      <div className="mt-4 overflow-x-auto">
+      <div className="cf-scroll-x mt-4">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             <tr

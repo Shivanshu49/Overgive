@@ -10,6 +10,8 @@ import {
 } from "@/engine/money";
 import { type GiveawayRule, isRuleMustBePaid } from "@/engine/rules";
 import type { GiveawayType } from "@/engine/types";
+import { ChevronDownIcon } from "@/features/shared/MotionIcons";
+import { useAnimatedDisclosure } from "@/features/shared/useDisclosureMotion";
 import { COMMON_EVENTS } from "./sample-data";
 import {
   type RuleDraft,
@@ -39,6 +41,8 @@ export interface RuleFormProps {
   isSearching: boolean;
   canRunSearch?: boolean;
   searchDisabledReason?: string | null;
+  isPrimarySearchCta?: boolean;
+  onEditorOpenChange?: (isOpen: boolean) => void;
 }
 
 const TYPE_LABELS: Record<GiveawayType, string> = {
@@ -62,6 +66,8 @@ export function RuleForm({
   isSearching,
   canRunSearch = true,
   searchDisabledReason = null,
+  isPrimarySearchCta = true,
+  onEditorOpenChange,
 }: RuleFormProps) {
   const [priceText, setPriceText] = useState(() => formatMinorPlain(price));
   const [costText, setCostText] = useState(() => formatMinorPlain(cost));
@@ -71,7 +77,8 @@ export function RuleForm({
 
   const [customEventText, setCustomEventText] = useState("");
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
-  const [showEditor, setShowEditor] = useState(false);
+  const editorMotion = useAnimatedDisclosure(false);
+  const advancedMotion = useAnimatedDisclosure(false);
   const [draft, setDraft] = useState<RuleDraft>(() => createEmptyRuleDraft(rules));
   const [draftError, setDraftError] = useState<string | null>(null);
 
@@ -151,14 +158,33 @@ export function RuleForm({
     setEditingRuleId(null);
     setDraft(createEmptyRuleDraft(rules));
     setDraftError(null);
-    setShowEditor(true);
+    advancedMotion.closeImmediate();
+    editorMotion.open();
+    onEditorOpenChange?.(true);
   };
 
   const openEditRuleEditor = (rule: GiveawayRule) => {
+    const nextDraft = ruleToDraft(rule);
     setEditingRuleId(rule.id);
-    setDraft(ruleToDraft(rule));
+    setDraft(nextDraft);
     setDraftError(null);
-    setShowEditor(true);
+    const hasAdvanced =
+      nextDraft.minPriceText.trim().length > 0 ||
+      nextDraft.blockedBy.length > 0 ||
+      nextDraft.mustBePaid !== (nextDraft.type === "refund");
+    if (hasAdvanced) {
+      advancedMotion.open();
+    } else {
+      advancedMotion.closeImmediate();
+    }
+    editorMotion.open();
+    onEditorOpenChange?.(true);
+  };
+
+  const closeRuleEditor = () => {
+    setDraftError(null);
+    editorMotion.close();
+    onEditorOpenChange?.(false);
   };
 
   const handleSaveRule = () => {
@@ -196,9 +222,10 @@ export function RuleForm({
     if (!events.includes(saved.event)) {
       onEventsChange([...events, saved.event]);
     }
-    setShowEditor(false);
+    editorMotion.closeImmediate();
     setEditingRuleId(null);
     setDraftError(null);
+    onEditorOpenChange?.(false);
   };
 
   const handleDeleteRule = (ruleId: string) => {
@@ -210,8 +237,9 @@ export function RuleForm({
       }));
     onRulesChange(nextRules);
     if (editingRuleId === ruleId) {
-      setShowEditor(false);
+      editorMotion.closeImmediate();
       setEditingRuleId(null);
+      onEditorOpenChange?.(false);
     }
   };
 
@@ -349,7 +377,7 @@ export function RuleForm({
             return (
               <label
                 key={eventName}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm"
+                className="cf-chip rounded-md border px-3 py-2 text-sm"
                 style={{
                   borderColor: checked ? "var(--accent)" : "var(--border-strong)",
                   backgroundColor: checked ? "var(--accent-soft)" : "var(--surface-panel)",
@@ -417,7 +445,7 @@ export function RuleForm({
             No rules yet. Select &ldquo;Add rule&rdquo; to create your first agent giveaway rule.
           </div>
         ) : (
-          <div className="mt-4 overflow-x-auto">
+          <div className="cf-scroll-x mt-4">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr style={{ borderBottom: "1px solid var(--border-strong)", color: "var(--ink-secondary)" }}>
@@ -458,7 +486,7 @@ export function RuleForm({
                         {mustBePaid ? "Must be paid" : "Can be limited"}
                       </td>
                       <td className="py-2 text-right">
-                        <div className="inline-flex items-center gap-1">
+                        <div className="inline-flex items-center gap-2">
                           <button
                             type="button"
                             className="cf-btn cf-btn-ghost px-3 text-sm"
@@ -485,9 +513,11 @@ export function RuleForm({
           </div>
         )}
 
-        {showEditor && (
+        {editorMotion.isMounted && (
           <div
-            className="cf-subtle mt-5 p-4 sm:p-5"
+            className={`cf-subtle cf-elevated ${
+              editorMotion.isClosing ? "cf-origin-exit" : "cf-origin-top-right"
+            } mt-5 p-4 sm:p-5`}
             role="region"
             aria-label={editingRuleId ? `Edit rule ${editingRuleId}` : "Add new rule"}
           >
@@ -652,74 +682,102 @@ export function RuleForm({
                   }
                 />
               </div>
-
-              <div>
-                <label htmlFor="rule-min-price" className="block text-sm font-medium">
-                  Minimum list price ({currency}, optional)
-                </label>
-                <input
-                  id="rule-min-price"
-                  type="text"
-                  inputMode="decimal"
-                  className="cf-input mt-1 tabular-money"
-                  placeholder="Any price"
-                  value={draft.minPriceText}
-                  onChange={(e) =>
-                    setDraft({ ...draft, minPriceText: e.target.value })
-                  }
-                />
-              </div>
             </div>
 
-            {rules.filter((r) => r.id !== draft.id).length > 0 && (
-              <fieldset className="mt-4">
-                <legend className="text-sm font-medium">
-                  Blocked if these rules were already used
-                </legend>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {rules
-                    .filter((r) => r.id !== draft.id)
-                    .map((other) => {
-                      const isBlocked = draft.blockedBy.includes(other.id);
-                      return (
-                        <label
-                          key={other.id}
-                          className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded border px-3 py-1.5 text-sm"
-                          style={{ borderColor: "var(--border-strong)" }}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isBlocked}
-                            onChange={() => {
-                              const nextBlocked = isBlocked
-                                ? draft.blockedBy.filter((b) => b !== other.id)
-                                : [...draft.blockedBy, other.id];
-                              setDraft({ ...draft, blockedBy: nextBlocked });
-                            }}
-                            className="h-4 w-4 accent-[var(--accent)]"
-                          />
-                          <span className="font-code text-xs">{other.id}</span>
-                        </label>
-                      );
-                    })}
-                </div>
-              </fieldset>
-            )}
-
             <div className="mt-4">
-              <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={draft.mustBePaid}
-                  onChange={(e) =>
-                    setDraft({ ...draft, mustBePaid: e.target.checked })
-                  }
-                  className="h-4 w-4 accent-[var(--accent)]"
-                />
-                <span>
-                  Must be paid in full (refunds default to checked because a refund can be a legal duty)
-                </span>
-              </label>
+              <button
+                type="button"
+                className="cf-btn cf-btn-ghost px-2 text-sm"
+                aria-expanded={advancedMotion.isOpen}
+                onClick={advancedMotion.toggle}
+              >
+                <span>Advanced constraints (optional)</span>
+                <ChevronDownIcon open={advancedMotion.isOpen} />
+              </button>
+
+              {advancedMotion.isMounted && (
+                <div
+                  className={`${
+                    advancedMotion.isClosing ? "cf-origin-exit" : "cf-origin-top-left"
+                  } mt-3 space-y-4 border-t pt-4`}
+                  style={{ borderColor: "var(--border-subtle)" }}
+                >
+                  <div className="max-w-xs">
+                    <label htmlFor="rule-min-price" className="block text-sm font-medium">
+                      Minimum list price ({currency}, optional)
+                    </label>
+                    <input
+                      id="rule-min-price"
+                      type="text"
+                      inputMode="decimal"
+                      className="cf-input mt-1 tabular-money"
+                      placeholder="Any price"
+                      value={draft.minPriceText}
+                      onChange={(e) =>
+                        setDraft({ ...draft, minPriceText: e.target.value })
+                      }
+                    />
+                  </div>
+
+                  {rules.filter((r) => r.id !== draft.id).length > 0 && (
+                    <fieldset>
+                      <legend className="text-sm font-medium">
+                        Blocked if these rules were already used
+                      </legend>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {rules
+                          .filter((r) => r.id !== draft.id)
+                          .map((other) => {
+                            const isBlocked = draft.blockedBy.includes(other.id);
+                            return (
+                              <label
+                                key={other.id}
+                                className="cf-chip rounded border px-3 py-1.5 text-sm"
+                                style={{
+                                  borderColor: isBlocked
+                                    ? "var(--accent)"
+                                    : "var(--border-strong)",
+                                  backgroundColor: isBlocked
+                                    ? "var(--accent-soft)"
+                                    : "var(--surface-panel)",
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isBlocked}
+                                  onChange={() => {
+                                    const nextBlocked = isBlocked
+                                      ? draft.blockedBy.filter((b) => b !== other.id)
+                                      : [...draft.blockedBy, other.id];
+                                    setDraft({ ...draft, blockedBy: nextBlocked });
+                                  }}
+                                  className="h-4 w-4 accent-[var(--accent)]"
+                                />
+                                <span className="font-code text-xs">{other.id}</span>
+                              </label>
+                            );
+                          })}
+                      </div>
+                    </fieldset>
+                  )}
+
+                  <div>
+                    <label className="cf-chip text-sm">
+                      <input
+                        type="checkbox"
+                        checked={draft.mustBePaid}
+                        onChange={(e) =>
+                          setDraft({ ...draft, mustBePaid: e.target.checked })
+                        }
+                        className="h-4 w-4 accent-[var(--accent)]"
+                      />
+                      <span>
+                        Must be paid in full (refunds default to checked because a refund can be a legal duty)
+                      </span>
+                    </label>
+                  </div>
+                </div>
+              )}
             </div>
 
             {draftError && (
@@ -747,11 +805,7 @@ export function RuleForm({
               <button
                 type="button"
                 className="cf-btn cf-btn-secondary"
-                onClick={() => {
-                  setShowEditor(false);
-                  setEditingRuleId(null);
-                  setDraftError(null);
-                }}
+                onClick={closeRuleEditor}
               >
                 Cancel
               </button>
@@ -762,7 +816,7 @@ export function RuleForm({
         <div className="mt-5 flex flex-wrap items-center gap-3 border-t pt-4" style={{ borderColor: "var(--border-subtle)" }}>
           <button
             type="button"
-            className="cf-btn cf-btn-primary"
+            className={`cf-btn ${isPrimarySearchCta ? "cf-btn-primary" : "cf-btn-secondary"}`}
             disabled={isSearching || productError !== null || !canRunSearch}
             onClick={onRunSearch}
           >

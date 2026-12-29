@@ -9,6 +9,7 @@ import {
   type NormalExampleSequence,
   evaluateSharedLimit,
 } from "@/engine/shared-limit";
+import { AlertIcon, CheckIcon } from "@/features/shared/MotionIcons";
 import { describeSearchHeadline } from "./search-copy";
 
 export interface SharedLimitPanelProps {
@@ -39,7 +40,7 @@ function ExampleList({
   return (
     <div className="mt-4">
       <h4 className="text-sm font-semibold">{title}</h4>
-      <div className="mt-2 overflow-x-auto">
+      <div className="cf-scroll-x mt-2">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             <tr
@@ -173,7 +174,10 @@ export function SharedLimitPanel({
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="cf-subtle p-4">
+        <div
+          className="cf-subtle cf-stagger-item p-4"
+          style={{ animationDelay: "0ms" }}
+        >
           <p className="text-sm" style={{ color: "var(--ink-secondary)" }}>
             Reserve for must-be-paid rules
           </p>
@@ -188,7 +192,10 @@ export function SharedLimitPanel({
           </p>
         </div>
 
-        <div className="cf-subtle p-4">
+        <div
+          className="cf-subtle cf-stagger-item p-4"
+          style={{ animationDelay: "40ms" }}
+        >
           <p className="text-sm" style={{ color: "var(--ink-secondary)" }}>
             Shared budget (discounts and credits)
           </p>
@@ -203,7 +210,10 @@ export function SharedLimitPanel({
           </p>
         </div>
 
-        <div className="cf-subtle p-4">
+        <div
+          className="cf-subtle cf-stagger-item p-4"
+          style={{ animationDelay: "80ms" }}
+        >
           <p className="text-sm" style={{ color: "var(--ink-secondary)" }}>
             Lowest profit with budget
           </p>
@@ -225,20 +235,26 @@ export function SharedLimitPanel({
       {!sharedLimit.canPreventAllLeaks ? (
         <div
           role="alert"
-          className="mt-4 rounded-md border p-4 text-sm"
+          className="cf-elevated mt-4 rounded-md border p-4 text-sm"
           style={{
             backgroundColor: "var(--status-loss-bg)",
             borderColor: "var(--status-loss-border)",
             color: "var(--status-loss-ink)",
           }}
         >
-          A limit on discounts and credits cannot prevent every leak on this
-          product because must-be-paid rules alone exceed the margin above your
-          floor. Do not treat this budget as a fix.
+          <p className="inline-flex items-center gap-1.5 font-semibold">
+            <AlertIcon className="cf-pop" />
+            <span>Must-be-paid rules exceed your margin</span>
+          </p>
+          <p className="mt-1">
+            A limit on discounts and credits cannot prevent every leak on this
+            product because must-be-paid rules alone exceed the margin above your
+            floor. Do not treat this budget as a fix.
+          </p>
         </div>
       ) : (
         <div
-          className="mt-4 rounded-md border p-4 text-sm"
+          className="cf-elevated mt-4 rounded-md border p-4 text-sm"
           style={{
             backgroundColor:
               reSearchHeadline.tone === "ok"
@@ -254,8 +270,13 @@ export function SharedLimitPanel({
                 : "var(--status-warn-ink)",
           }}
         >
-          <p className="font-medium">
-            Search with shared budget: {reSearchHeadline.title}
+          <p className="inline-flex items-center gap-1.5 font-medium">
+            {reSearchHeadline.tone === "ok" ? (
+              <CheckIcon className="cf-pop" />
+            ) : (
+              <AlertIcon className="cf-pop" />
+            )}
+            <span>Search with shared budget: {reSearchHeadline.title}</span>
           </p>
           <p className="mt-1" style={{ color: "var(--ink-primary)" }}>
             {reSearchHeadline.detail}
@@ -301,7 +322,7 @@ export function SharedLimitPanel({
           </div>
 
           {newExampleRules.length > 0 && (
-            <div className="mt-3 space-y-3">
+            <div className="cf-origin-top-left mt-3 space-y-3">
               <p className="text-sm">
                 Sequence:{" "}
                 <span className="font-code font-medium">
@@ -322,7 +343,7 @@ export function SharedLimitPanel({
                 />
                 <button
                   type="button"
-                  className="cf-btn cf-btn-primary"
+                  className="cf-btn cf-btn-secondary"
                   onClick={handleSaveCustomExample}
                 >
                   Check sequence

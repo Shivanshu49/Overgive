@@ -13,12 +13,20 @@ import type {
   OrderStatus,
   ReviewReason,
 } from "@/engine/types";
+import {
+  AlertIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  ChevronDownIcon,
+} from "@/features/shared/MotionIcons";
+import { useAnimatedSelection } from "@/features/shared/useDisclosureMotion";
 import { formatCombinedLeakHeadline } from "./report-copy";
 
 export interface LeakReportViewProps {
   report: LeakReport;
   onFloorChange: (floorMinor: number) => void;
   onOpenSourcesInAgentTest?: (sources: readonly string[]) => void;
+  isTopGroupPrimary?: boolean;
 }
 
 const ORDERS_PER_PAGE = 50;
@@ -41,16 +49,20 @@ function OrderDetailPanel({
   order,
   floor,
   currency,
+  isClosing,
 }: {
   order: ClassifiedOrder;
   floor: number;
   currency: Currency;
+  isClosing: boolean;
 }) {
   const causeSet = new Set(order.smallestCause ?? []);
 
   return (
     <div
-      className="cf-subtle p-4 sm:p-5"
+      className={`cf-subtle cf-elevated ${
+        isClosing ? "cf-origin-exit" : "cf-origin-top-right"
+      } p-4 sm:p-5`}
       data-testid={`order-detail-${order.orderId}`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -77,7 +89,7 @@ function OrderDetailPanel({
         </p>
       )}
 
-      <div className="mt-3 overflow-x-auto">
+      <div className="cf-scroll-x mt-3">
         <table className="w-full border-collapse text-left text-xs sm:text-sm">
           <tbody>
             <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
@@ -184,12 +196,13 @@ export function LeakReportView({
   report,
   onFloorChange,
   onOpenSourcesInAgentTest,
+  isTopGroupPrimary = false,
 }: LeakReportViewProps) {
   const currency: Currency = report.currency ?? "INR";
   const [floorText, setFloorText] = useState(() => formatMinorPlain(report.floor));
   const [floorError, setFloorError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "ALL">("ALL");
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const detailSelection = useAnimatedSelection(120);
   const [orderPage, setOrderPage] = useState(1);
 
   const filteredOrders = useMemo(() => {
@@ -225,13 +238,13 @@ export function LeakReportView({
 
   return (
     <section
-      className="cf-reveal space-y-6"
+      className="cf-peak-reveal space-y-6"
       aria-label="Past order leak report"
       data-testid="leak-report-view"
     >
       {/* Main number & floor control */}
       <div
-        className="rounded-lg border p-5 sm:p-6"
+        className="cf-elevated rounded-lg border p-5 sm:p-6"
         style={{
           backgroundColor: hasCombinedLeak
             ? "var(--status-loss-bg)"
@@ -243,11 +256,32 @@ export function LeakReportView({
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="text-xs font-medium" style={{ color: "var(--ink-secondary)" }}>
-              Combined giveaway result ({currency})
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs font-medium" style={{ color: "var(--ink-secondary)" }}>
+                Combined giveaway result ({currency})
+              </p>
+              <span
+                className="cf-pop inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium"
+                style={{
+                  backgroundColor: "var(--surface-panel)",
+                  borderColor: hasCombinedLeak
+                    ? "var(--status-loss-border)"
+                    : "var(--status-ok-border)",
+                  color: hasCombinedLeak
+                    ? "var(--status-loss-ink)"
+                    : "var(--status-ok-ink)",
+                }}
+              >
+                {hasCombinedLeak ? <AlertIcon /> : <CheckIcon />}
+                <span>
+                  {hasCombinedLeak
+                    ? `${report.summary.COMBINED_LEAK.count} combined`
+                    : "No combined leaks"}
+                </span>
+              </span>
+            </div>
             <h2
-              className="mt-1 text-xl font-semibold sm:text-2xl"
+              className="mt-1.5 text-xl font-semibold sm:text-2xl"
               style={{
                 color: hasCombinedLeak
                   ? "var(--status-loss-ink)"
@@ -285,7 +319,11 @@ export function LeakReportView({
 
       {/* Separate smaller numbers — never combine NEEDS_REVIEW into loss */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="cf-panel p-4" data-testid="summary-single-leak">
+        <div
+          className="cf-panel cf-stagger-item p-4"
+          style={{ animationDelay: "0ms" }}
+          data-testid="summary-single-leak"
+        >
           <p className="text-xs" style={{ color: "var(--ink-secondary)" }}>
             Single-giveaway leaks
           </p>
@@ -298,7 +336,11 @@ export function LeakReportView({
           </p>
         </div>
 
-        <div className="cf-panel p-4" data-testid="summary-base-loss">
+        <div
+          className="cf-panel cf-stagger-item p-4"
+          style={{ animationDelay: "40ms" }}
+          data-testid="summary-base-loss"
+        >
           <p className="text-xs" style={{ color: "var(--ink-secondary)" }}>
             Already below limit (before giveaways)
           </p>
@@ -311,7 +353,11 @@ export function LeakReportView({
           </p>
         </div>
 
-        <div className="cf-panel p-4" data-testid="summary-ok">
+        <div
+          className="cf-panel cf-stagger-item p-4"
+          style={{ animationDelay: "80ms" }}
+          data-testid="summary-ok"
+        >
           <p className="text-xs" style={{ color: "var(--ink-secondary)" }}>
             OK orders
           </p>
@@ -323,7 +369,11 @@ export function LeakReportView({
           </p>
         </div>
 
-        <div className="cf-panel p-4" data-testid="summary-needs-review">
+        <div
+          className="cf-panel cf-stagger-item p-4"
+          style={{ animationDelay: "120ms" }}
+          data-testid="summary-needs-review"
+        >
           <p className="text-xs" style={{ color: "var(--ink-secondary)" }}>
             Orders to review (not in loss totals)
           </p>
@@ -353,7 +403,7 @@ export function LeakReportView({
             No combined-leak groups in the valid orders.
           </p>
         ) : (
-          <div className="mt-4 overflow-x-auto">
+          <div className="cf-scroll-x mt-4">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr
@@ -371,12 +421,18 @@ export function LeakReportView({
                 </tr>
               </thead>
               <tbody>
-                {report.groups.map((group) => {
+                {report.groups.map((group, groupIndex) => {
                   const key = group.sources.join("+");
+                  const staggerMs = Math.min(groupIndex * 35, 210);
+                  const isPrimaryButton = isTopGroupPrimary && groupIndex === 0;
                   return (
                     <tr
                       key={key}
-                      style={{ borderBottom: "1px solid var(--border-subtle)" }}
+                      className="cf-stagger-item"
+                      style={{
+                        borderBottom: "1px solid var(--border-subtle)",
+                        animationDelay: `${staggerMs}ms`,
+                      }}
                     >
                       <td className="py-2.5 pr-3 font-code text-xs sm:text-sm font-medium">
                         {group.sources.join(" + ")}
@@ -392,10 +448,11 @@ export function LeakReportView({
                         <td className="py-2 text-right">
                           <button
                             type="button"
-                            className="cf-btn cf-btn-secondary px-3 text-xs"
+                            className={`cf-btn ${isPrimaryButton ? "cf-btn-primary" : "cf-btn-secondary"} px-3 text-xs`}
                             onClick={() => onOpenSourcesInAgentTest(group.sources)}
                           >
-                            Test in rule form
+                            <span>Test in rule form</span>
+                            <ArrowRightIcon />
                           </button>
                         </td>
                       )}
@@ -428,7 +485,7 @@ export function LeakReportView({
               onChange={(e) => {
                 setStatusFilter(e.target.value as OrderStatus | "ALL");
                 setOrderPage(1);
-                setSelectedOrderId(null);
+                detailSelection.closeImmediate();
               }}
             >
               <option value="ALL">All statuses ({report.orders.length})</option>
@@ -449,7 +506,7 @@ export function LeakReportView({
           </label>
         </div>
 
-        <div className="mt-4 overflow-x-auto">
+        <div className="cf-scroll-x mt-4">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr
@@ -468,7 +525,8 @@ export function LeakReportView({
             </thead>
             <tbody>
               {pageOrders.map((order) => {
-                const isOpen = selectedOrderId === order.orderId;
+                const isOpen = detailSelection.activeId === order.orderId;
+                const isRendered = detailSelection.renderedId === order.orderId;
                 return (
                   <Fragment key={order.orderId}>
                     <tr
@@ -530,21 +588,21 @@ export function LeakReportView({
                           type="button"
                           className="cf-btn cf-btn-ghost px-3 text-xs"
                           aria-expanded={isOpen}
-                          onClick={() =>
-                            setSelectedOrderId(isOpen ? null : order.orderId)
-                          }
+                          onClick={() => detailSelection.toggle(order.orderId)}
                         >
-                          {isOpen ? "Hide steps" : "View steps"}
+                          <span>{isOpen ? "Hide steps" : "View steps"}</span>
+                          <ChevronDownIcon open={isOpen} />
                         </button>
                       </td>
                     </tr>
-                    {isOpen && (
+                    {isRendered && (
                       <tr>
                         <td colSpan={6} className="py-3">
                           <OrderDetailPanel
                             order={order}
                             floor={report.floor}
                             currency={currency}
+                            isClosing={detailSelection.isClosing}
                           />
                         </td>
                       </tr>
@@ -566,7 +624,10 @@ export function LeakReportView({
                 type="button"
                 className="cf-btn cf-btn-secondary px-3 text-xs"
                 disabled={clampedPage <= 1}
-                onClick={() => setOrderPage((p) => Math.max(1, p - 1))}
+                onClick={() => {
+                  detailSelection.closeImmediate();
+                  setOrderPage((p) => Math.max(1, p - 1));
+                }}
               >
                 Previous
               </button>
@@ -574,9 +635,10 @@ export function LeakReportView({
                 type="button"
                 className="cf-btn cf-btn-secondary px-3 text-xs"
                 disabled={clampedPage >= totalOrderPages}
-                onClick={() =>
-                  setOrderPage((p) => Math.min(totalOrderPages, p + 1))
-                }
+                onClick={() => {
+                  detailSelection.closeImmediate();
+                  setOrderPage((p) => Math.min(totalOrderPages, p + 1));
+                }}
               >
                 Next
               </button>

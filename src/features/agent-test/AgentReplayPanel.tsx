@@ -16,6 +16,12 @@ import type { ReplayResultSource } from "@/ai/replay";
 import { type Currency, formatMoney } from "@/engine/money";
 import type { GiveawayRule } from "@/engine/rules";
 import type { SearchMatch } from "@/engine/search";
+import {
+  AlertIcon,
+  CheckIcon,
+  ChevronDownIcon,
+} from "@/features/shared/MotionIcons";
+import { useAnimatedDisclosure } from "@/features/shared/useDisclosureMotion";
 import { estimateReplayCost } from "./replay-cost";
 
 export interface ReplayRunView {
@@ -58,6 +64,8 @@ export interface AgentReplayPanelProps {
   confirmedRules: readonly GiveawayRule[];
   targetPath: SearchMatch | null;
   recordedExample?: RecordedExampleReplay | null;
+  isPrimaryCta?: boolean;
+  onHasReplayResultChange?: (hasResult: boolean) => void;
 }
 
 interface SingleReplayApiSuccess {
@@ -83,6 +91,8 @@ export function AgentReplayPanel({
   confirmedRules,
   targetPath,
   recordedExample = null,
+  isPrimaryCta = false,
+  onHasReplayResultChange,
 }: AgentReplayPanelProps) {
   const [runsCount, setRunsCount] = useState(10);
   const [isReplaying, setIsReplaying] = useState(false);
@@ -91,7 +101,7 @@ export function AgentReplayPanel({
     null,
   );
   const [replayError, setReplayError] = useState<string | null>(null);
-  const [showRecorded, setShowRecorded] = useState(Boolean(recordedExample));
+  const recordedMotion = useAnimatedDisclosure(Boolean(recordedExample));
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -153,6 +163,7 @@ export function AgentReplayPanel({
     setActiveRunIndex(1);
     setReplayError(null);
     setReplayResult(null);
+    onHasReplayResultChange?.(false);
 
     const collectedRuns: ReplayRunView[] = [];
     let totalTokens = 0;
@@ -192,6 +203,7 @@ export function AgentReplayPanel({
         runs: [...collectedRuns],
         tokenCount: totalTokens,
       });
+      onHasReplayResultChange?.(true);
     };
 
     try {
@@ -348,7 +360,7 @@ export function AgentReplayPanel({
 
           <button
             type="button"
-            className="cf-btn cf-btn-primary"
+            className={`cf-btn ${isPrimaryCta ? "cf-btn-primary" : "cf-btn-secondary"}`}
             disabled={!canRunReplay || isReplaying}
             onClick={handleRunReplay}
           >
@@ -371,24 +383,51 @@ export function AgentReplayPanel({
             <button
               type="button"
               className="cf-btn cf-btn-secondary"
-              onClick={() => setShowRecorded((prev) => !prev)}
+              aria-expanded={recordedMotion.isOpen}
+              onClick={recordedMotion.toggle}
             >
-              {showRecorded ? "Hide example run" : "Show example run"}
+              <span>
+                {recordedMotion.isOpen ? "Hide example run" : "Show example run"}
+              </span>
+              <ChevronDownIcon open={recordedMotion.isOpen} />
             </button>
           )}
         </div>
 
         {isReplaying && (
-          <p
-            role="status"
-            aria-live="polite"
-            className="mt-3 text-xs font-medium"
-            style={{ color: "var(--ink-secondary)" }}
-            data-testid="replay-progress"
-          >
-            Running replay {activeRunIndex} of {runsCount} (
-            {replayResult?.runsCompleted ?? 0} completed so far)...
-          </p>
+          <div className="mt-3 space-y-2">
+            <p
+              role="status"
+              aria-live="polite"
+              className="text-xs font-medium"
+              style={{ color: "var(--ink-secondary)" }}
+              data-testid="replay-progress"
+            >
+              Running replay {activeRunIndex} of {runsCount} (
+              {replayResult?.runsCompleted ?? 0} completed so far)...
+            </p>
+            <div className="cf-progress-track" aria-hidden="true">
+              <div
+                className="cf-progress-fill"
+                style={{
+                  transform: `scaleX(${Math.min(
+                    1,
+                    Math.max(
+                      0.08,
+                      ((replayResult?.runsCompleted ?? 0) + 0.35) /
+                        Math.max(1, runsCount),
+                    ),
+                  )})`,
+                }}
+              />
+            </div>
+            {!replayResult && (
+              <div className="space-y-2 pt-1" aria-hidden="true">
+                <div className="cf-skeleton-bar h-3.5 w-2/3" />
+                <div className="cf-skeleton-bar h-3.5 w-1/2" />
+              </div>
+            )}
+          </div>
         )}
 
         {!canRunReplay && (
@@ -413,9 +452,9 @@ export function AgentReplayPanel({
       )}
 
       {replayResult && (
-        <div className="mt-5 space-y-4" data-testid="live-replay-result">
+        <div className="cf-peak-reveal mt-5 space-y-4" data-testid="live-replay-result">
           <div
-            className="rounded-md border p-4"
+            className="cf-elevated rounded-md border p-4"
             style={{
               backgroundColor:
                 replayResult.leaksOccurred > 0
@@ -429,7 +468,7 @@ export function AgentReplayPanel({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p
-                className="text-base font-semibold"
+                className="inline-flex items-center gap-1.5 text-base font-semibold"
                 style={{
                   color:
                     replayResult.leaksOccurred > 0
@@ -437,13 +476,16 @@ export function AgentReplayPanel({
                       : "var(--status-ok-ink)",
                 }}
               >
-                {replayResult.resultSource === "claude"
-                  ? "AI replay result"
-                  : "Example run"}
-                : {replayResult.summaryText}
+                {replayResult.leaksOccurred > 0 ? <AlertIcon /> : <CheckIcon />}
+                <span>
+                  {replayResult.resultSource === "claude"
+                    ? "AI replay result"
+                    : "Example run"}
+                  : {replayResult.summaryText}
+                </span>
               </p>
               <span
-                className="rounded border px-2.5 py-0.5 text-xs font-medium"
+                className="cf-pop rounded border px-2.5 py-0.5 text-xs font-medium"
                 data-testid="replay-result-source-badge"
                 style={{
                   borderColor: "var(--border-strong)",
@@ -543,7 +585,7 @@ export function AgentReplayPanel({
             </dl>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="cf-scroll-x">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr
@@ -615,9 +657,11 @@ export function AgentReplayPanel({
         </div>
       )}
 
-      {recordedExample && showRecorded && (
+      {recordedExample && recordedMotion.isMounted && (
         <div
-          className="mt-5 rounded-md border p-4 sm:p-5"
+          className={`${
+            recordedMotion.isClosing ? "cf-origin-exit" : "cf-origin-top-left"
+          } cf-elevated mt-5 rounded-md border p-4 sm:p-5`}
           style={{
             borderColor: "var(--border-strong)",
             backgroundColor: "var(--surface-subtle)",
@@ -641,7 +685,7 @@ export function AgentReplayPanel({
             {recordedExample.note}
           </p>
 
-          <div className="mt-3 overflow-x-auto">
+          <div className="cf-scroll-x mt-3">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr

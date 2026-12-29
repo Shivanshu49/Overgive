@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   type AgentInstructionInput,
   type ExtractedRule,
@@ -11,6 +11,8 @@ import {
 import type { RejectedExtractedRule } from "@/ai/quote-check";
 import { type Currency, formatMoney } from "@/engine/money";
 import type { GiveawayRule } from "@/engine/rules";
+import { CheckIcon } from "@/features/shared/MotionIcons";
+import { useAnimatedDisclosure } from "@/features/shared/useDisclosureMotion";
 import {
   type RuleDraft,
   parseRuleDraft,
@@ -33,6 +35,8 @@ export interface InstructionsConfirmationPanelProps {
   rejectedRules: readonly RejectedExtractedRule[];
   onRejectedRulesChange: (rejected: RejectedExtractedRule[]) => void;
   onApplyConfirmedRules: (confirmedRules: GiveawayRule[]) => void;
+  isConfirmPrimary?: boolean;
+  onEditingChange?: (isEditing: boolean) => void;
 }
 
 interface ExtractApiSuccess {
@@ -61,14 +65,26 @@ export function InstructionsConfirmationPanel({
   rejectedRules,
   onRejectedRulesChange,
   onApplyConfirmedRules,
+  isConfirmPrimary = true,
+  onEditingChange,
 }: InstructionsConfirmationPanelProps) {
   const [isExtracting, setIsExtracting] = useState(false);
   const [extractError, setExtractError] = useState<string | null>(null);
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<RuleDraft | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
+  const extractAbortRef = useRef<AbortController | null>(null);
+  const editorMotion = useAnimatedDisclosure(false);
+
+  useEffect(() => {
+    return () => {
+      extractAbortRef.current?.abort();
+    };
+  }, []);
 
   const unconfirmedCount = countUnconfirmedRules(reviewItems);
+  const firstUnconfirmedKey =
+    reviewItems.find((item) => !item.confirmed)?.key ?? null;
   const charCount = totalAgentInstructionChars(agents);
   const overLimit = charCount > MAX_INSTRUCTION_CHARS;
   const hasCompleteAgent =
@@ -108,23 +124,44 @@ export function InstructionsConfirmationPanel({
     onAgentsChange(agents.filter((_, i) => i !== index));
   };
 
+  const closeEditor = () => {
+    onEditingChange?.(false);
+    editorMotion.close();
+  };
+
+  const handleCancelExtract = () => {
+    extractAbortRef.current?.abort();
+    extractAbortRef.current = null;
+    setIsExtracting(false);
+  };
+
   const handleExtract = async () => {
     if (!hasCompleteAgent || overLimit) {
       return;
     }
+    extractAbortRef.current?.abort();
+    const controller = new AbortController();
+    extractAbortRef.current = controller;
+
     setIsExtracting(true);
     setExtractError(null);
     setEditingKey(null);
     setEditDraft(null);
+    editorMotion.closeImmediate();
+    onEditingChange?.(false);
 
     try {
       const response = await fetch("/api/extract-rules", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({ agents, currency }),
       });
 
       const data = (await response.json()) as ExtractApiSuccess | ExtractApiFailure;
+      if (controller.signal.aborted) {
+        return;
+      }
       if (!response.ok || !data.ok) {
         setExtractError(
           !data.ok && data.error
@@ -138,11 +175,20 @@ export function InstructionsConfirmationPanel({
       onReviewItemsChange(nextReview);
       onUnparsedChange(data.unparsed);
       onRejectedRulesChange(data.rejectedRules);
-    } catch {
+    } catch (err) {
+      if (
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === "AbortError")
+      ) {
+        return;
+      }
       setExtractError(
         "Network error while sending instructions. Check your connection or enter rules in the form.",
       );
     } finally {
+      if (extractAbortRef.current === controller) {
+        extractAbortRef.current = null;
+      }
       setIsExtracting(false);
     }
   };
@@ -159,6 +205,8 @@ export function InstructionsConfirmationPanel({
     if (editingKey === key) {
       setEditingKey(null);
       setEditDraft(null);
+      editorMotion.closeImmediate();
+      onEditingChange?.(false);
     }
     syncIfAllConfirmed(next);
   };
@@ -167,6 +215,8 @@ export function InstructionsConfirmationPanel({
     setEditingKey(item.key);
     setEditDraft(ruleToDraft(item.rule));
     setEditError(null);
+    editorMotion.open();
+    onEditingChange?.(true);
   };
 
   const handleSaveEdit = (key: string) => {
@@ -195,6 +245,8 @@ export function InstructionsConfirmationPanel({
     setEditingKey(null);
     setEditDraft(null);
     setEditError(null);
+    editorMotion.closeImmediate();
+    onEditingChange?.(false);
     syncIfAllConfirmed(next);
   };
 
@@ -304,7 +356,40 @@ export function InstructionsConfirmationPanel({
         >
           {isExtracting ? "Reading rules..." : "Read rules with AI"}
         </button>
+        {isExtracting && (
+          <button
+            type="button"
+            className="cf-btn cf-btn-ghost"
+            onClick={handleCancelExtract}
+          >
+            Cancel reading
+          </button>
+        )}
       </div>
+
+      {isExtracting && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="cf-subtle cf-origin-top mt-4 space-y-3 p-4"
+        >
+          <p className="text-sm font-medium">
+            Reading agent instructions and checking exact quotes...
+          </p>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-hidden="true">
+            <div className="space-y-2">
+              <div className="cf-skeleton-bar h-3.5 w-1/3" />
+              <div className="cf-skeleton-bar h-4 w-5/6" />
+              <div className="cf-skeleton-bar h-4 w-2/3" />
+            </div>
+            <div className="space-y-2">
+              <div className="cf-skeleton-bar h-3.5 w-1/4" />
+              <div className="cf-skeleton-bar h-4 w-3/4" />
+              <div className="cf-skeleton-bar h-4 w-1/2" />
+            </div>
+          </div>
+        </div>
+      )}
 
       {extractError && (
         <div
@@ -340,20 +425,22 @@ export function InstructionsConfirmationPanel({
               </span>
             ) : (
               <span
-                className="rounded border px-2.5 py-1 text-xs font-medium"
+                key="all-confirmed"
+                className="cf-pop inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium"
                 style={{
                   backgroundColor: "var(--status-ok-bg)",
                   borderColor: "var(--status-ok-border)",
                   color: "var(--status-ok-ink)",
                 }}
               >
-                All extracted rules confirmed
+                <CheckIcon />
+                <span>All extracted rules confirmed</span>
               </span>
             )}
           </div>
 
           <div className="space-y-3">
-            {reviewItems.map((item) => {
+            {reviewItems.map((item, idx) => {
               const amountLabel =
                 item.rule.amount.kind === "fixed"
                   ? formatMoney(item.rule.amount.minor, currency)
@@ -362,12 +449,17 @@ export function InstructionsConfirmationPanel({
                         ? ` (max ${formatMoney(item.rule.amount.maxMinor, currency)})`
                         : ""
                     }`;
-              const isEditing = editingKey === item.key && editDraft !== null;
+              const isEditing =
+                editingKey === item.key && editDraft !== null && editorMotion.isMounted;
+              const isConfirmCtaPrimary =
+                isConfirmPrimary && firstUnconfirmedKey === item.key;
+              const staggerMs = Math.min(idx * 35, 210);
 
               return (
                 <article
                   key={item.key}
-                  className="cf-subtle p-4"
+                  className="cf-subtle cf-stagger-item p-4"
+                  style={{ animationDelay: `${staggerMs}ms` }}
                   data-testid={`review-rule-${item.rule.id}`}
                 >
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -397,7 +489,8 @@ export function InstructionsConfirmationPanel({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-code text-sm font-semibold">{item.rule.id}</p>
                         <span
-                          className="rounded border px-2 py-0.5 text-xs font-medium"
+                          key={item.confirmed ? "confirmed" : "pending"}
+                          className={`${item.confirmed ? "cf-pop " : ""}inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium`}
                           style={
                             item.confirmed
                               ? {
@@ -412,7 +505,10 @@ export function InstructionsConfirmationPanel({
                                 }
                           }
                         >
-                          {item.confirmed ? "Confirmed" : "Needs confirmation"}
+                          {item.confirmed && <CheckIcon />}
+                          <span>
+                            {item.confirmed ? "Confirmed" : "Needs confirmation"}
+                          </span>
                         </span>
                       </div>
 
@@ -434,7 +530,7 @@ export function InstructionsConfirmationPanel({
                           {!item.confirmed && (
                             <button
                               type="button"
-                              className="cf-btn cf-btn-primary px-3 text-sm"
+                              className={`cf-btn ${isConfirmCtaPrimary ? "cf-btn-primary" : "cf-btn-secondary"} px-3 text-sm`}
                               onClick={() => handleConfirm(item.key)}
                             >
                               Confirm rule
@@ -460,7 +556,10 @@ export function InstructionsConfirmationPanel({
                   </div>
 
                   {isEditing && editDraft && (
-                    <div className="mt-4 border-t pt-4" style={{ borderColor: "var(--border-subtle)" }}>
+                    <div
+                      className={`${editorMotion.isClosing ? "cf-origin-exit" : "cf-origin-top"} mt-4 border-t pt-4`}
+                      style={{ borderColor: "var(--border-subtle)" }}
+                    >
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div>
                           <label className="block text-xs font-medium">
@@ -528,10 +627,7 @@ export function InstructionsConfirmationPanel({
                         <button
                           type="button"
                           className="cf-btn cf-btn-secondary px-3 text-sm"
-                          onClick={() => {
-                            setEditingKey(null);
-                            setEditDraft(null);
-                          }}
+                          onClick={closeEditor}
                         >
                           Cancel
                         </button>
