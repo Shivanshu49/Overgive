@@ -32,10 +32,11 @@ the model name in an environment variable.
   events from the loss path. Do not tell agents to cause a loss.
 - [x] **3.9 Honest result.** Run 10 times by default. Show "leak occurred in X
   of 10 runs", including 0. Show the estimated cost before the run.
-- [x] **3.10 Recorded replay.** Save tool calls from one fictional run for the
-  demo. Label it "Recorded run". Do not present it as live.
+- [x] **3.10 Example run.** Save tool calls from one fictional run for the
+  demo. Label it "Example run" (see D-38 in `docs/08-DECISIONS.md`). Do not
+  present it as live.
 - [x] **3.11 Sample run.** Add sample instructions, stored confirmed rules and
-  the recorded run to the sample agents.
+  the Example run (D-38) to the sample agents.
   *Check:* the sample works without an AI call.
 - [x] **3.12 Browser tests.** Test instructions, confirmation and replay with a
   fake AI response.
