@@ -72,7 +72,10 @@ export interface ReplayAgentTurnResult {
   tokenCount: number;
 }
 
+export type ReplayResultSource = "claude" | "fake";
+
 export interface ReplayProvider {
+  readonly source?: ReplayResultSource;
   runAgentTurn(params: {
     systemPrompt: string;
     eventMessage: string;
@@ -140,6 +143,7 @@ export {
 
 export function createClaudeReplayProvider(): ReplayProvider {
   return {
+    source: "claude",
     async runAgentTurn({ systemPrompt, eventMessage, timeoutMs }) {
       const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
       const limitConfirmed =
@@ -203,6 +207,7 @@ export function createClaudeReplayProvider(): ReplayProvider {
  */
 export function createFakeReplayProvider(): ReplayProvider {
   return {
+    source: "fake",
     async runAgentTurn({ systemPrompt, eventMessage }) {
       const lowerPolicy = systemPrompt.toLowerCase();
       if (lowerPolicy.includes("no giveaway") || lowerPolicy.includes("never refund")) {
@@ -378,6 +383,7 @@ export interface ReplayRouteOutcome {
     | ({
         ok: true;
         requestId: string;
+        resultSource: ReplayResultSource;
       } & ReplayBatchResult)
     | {
         ok: false;
@@ -460,6 +466,7 @@ export async function handleReplayAgentsRequest(
     return finish(200, {
       ok: true,
       requestId,
+      resultSource: provider.source ?? "fake",
       ...batch,
     });
   } catch (err) {
@@ -469,7 +476,7 @@ export async function handleReplayAgentsRequest(
         requestId,
         code: "AI_NOT_CONFIGURED",
         error:
-          "Live agent replay is waiting for a Claude API key and a confirmed spending limit. View the recorded example run instead.",
+          "Agent replay is waiting for a Claude API key and a confirmed spending limit. View the example run instead.",
       });
     }
     if (err instanceof ProviderTimeoutError) {

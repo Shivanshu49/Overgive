@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Stage 5.8: Demo reliability, security headers and launch pages", () => {
-  test("sample agent test works in 1 click and shows recorded run when AI route returns 503", async ({
+  test("sample agent test works in 1 click and shows Example run when AI route returns 503", async ({
     page,
   }) => {
     await page.route("**/api/replay-agents", async (route) => {
@@ -12,29 +12,30 @@ test.describe("Stage 5.8: Demo reliability, security headers and launch pages", 
           ok: false,
           code: "AI_NOT_CONFIGURED",
           error:
-            "Live agent replay is waiting for a Claude API key and a confirmed spending limit.",
+            "Agent replay is waiting for a Claude API key and a confirmed spending limit.",
         }),
       });
     });
 
     await page.goto("/");
-    // 1 click from Start -> sample loss path + recorded example run
+    // 1 click from Start -> sample loss path + Example run
     await page.getByRole("link", { name: "Test sample agents" }).click();
     await expect(page).toHaveURL(/\/agent-test\/sample/);
     await expect(page.getByTestId("search-result-view")).toBeVisible();
-    await expect(page.getByTestId("recorded-replay-section")).toBeVisible();
-    await expect(page.getByTestId("recorded-replay-section")).toContainText(
-      "Recorded run — Example run (not live)",
-    );
+    const exampleSection = page.getByTestId("recorded-replay-section");
+    await expect(exampleSection).toBeVisible();
+    await expect(exampleSection).toContainText("Example run");
+    await expect(exampleSection).not.toContainText(/recorded run/i);
+    await expect(exampleSection).not.toContainText(/\blive\b/i);
 
-    // Clicking live replay while AI service returns 503 displays clear message and keeps recorded run usable
+    // Clicking replay while AI service returns 503 displays clear message and keeps Example run usable
     await page
       .getByRole("button", { name: "Run live replay (10 runs)" })
       .click();
     await expect(
       page.getByTestId("agent-replay-panel").getByRole("alert"),
     ).toContainText("Claude API key");
-    await expect(page.getByTestId("recorded-replay-section")).toBeVisible();
+    await expect(exampleSection).toBeVisible();
   });
 
   test("security headers, health route, privacy/terms, SEO routes, 404 and zero cookies", async ({

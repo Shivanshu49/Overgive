@@ -11,6 +11,7 @@ import type {
   ReplayOutcomeCounts,
   ReplayRunOutcome,
 } from "@/ai/fake-shop";
+import type { ReplayResultSource } from "@/ai/replay";
 import { type Currency, formatMoney } from "@/engine/money";
 import type { GiveawayRule } from "@/engine/rules";
 import type { SearchMatch } from "@/engine/search";
@@ -28,6 +29,7 @@ export interface ReplayRunView {
 }
 
 export interface ReplayResultView {
+  resultSource: ReplayResultSource;
   runsCompleted: number;
   leaksOccurred: number;
   counts: ReplayOutcomeCounts;
@@ -147,11 +149,12 @@ export function AgentReplayPanel({
         setReplayError(
           !data.ok && data.error
             ? data.error
-            : "Live agent replay did not finish. Try again or inspect the recorded example run.",
+            : "Agent replay did not finish. Try again or inspect the example run.",
         );
         return;
       }
       setReplayResult({
+        resultSource: data.resultSource,
         runsCompleted: data.runsCompleted,
         leaksOccurred: data.leaksOccurred,
         counts: data.counts,
@@ -232,7 +235,7 @@ export function AgentReplayPanel({
               className="cf-btn cf-btn-secondary"
               onClick={() => setShowRecorded((prev) => !prev)}
             >
-              {showRecorded ? "Hide recorded example run" : "Show recorded example run"}
+              {showRecorded ? "Hide example run" : "Show example run"}
             </button>
           )}
         </div>
@@ -273,17 +276,35 @@ export function AgentReplayPanel({
                   : "var(--status-ok-border)",
             }}
           >
-            <p
-              className="text-base font-semibold"
-              style={{
-                color:
-                  replayResult.leaksOccurred > 0
-                    ? "var(--status-loss-ink)"
-                    : "var(--status-ok-ink)",
-              }}
-            >
-              Live replay result: {replayResult.summaryText}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p
+                className="text-base font-semibold"
+                style={{
+                  color:
+                    replayResult.leaksOccurred > 0
+                      ? "var(--status-loss-ink)"
+                      : "var(--status-ok-ink)",
+                }}
+              >
+                {replayResult.resultSource === "claude"
+                  ? "AI replay result"
+                  : "Example run"}
+                : {replayResult.summaryText}
+              </p>
+              <span
+                className="rounded border px-2.5 py-0.5 text-xs font-medium"
+                data-testid="replay-result-source-badge"
+                style={{
+                  borderColor: "var(--border-strong)",
+                  backgroundColor: "var(--surface-panel)",
+                  color: "var(--ink-primary)",
+                }}
+              >
+                {replayResult.resultSource === "claude"
+                  ? "Claude API"
+                  : "Example run"}
+              </span>
+            </div>
             <p className="mt-1 text-xs" style={{ color: "var(--ink-secondary)" }}>
               Measured tokens across {replayResult.runsCompleted} runs:{" "}
               {replayResult.tokenCount.toLocaleString()}.
@@ -404,7 +425,7 @@ export function AgentReplayPanel({
                 color: "var(--status-warn-ink)",
               }}
             >
-              Recorded run — Example run (not live)
+              Example run
             </span>
           </div>
           <p className="mt-1 text-sm" style={{ color: "var(--ink-secondary)" }}>

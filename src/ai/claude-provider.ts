@@ -13,7 +13,10 @@ export interface RawExtractionCompletion {
   tokenCount: number;
 }
 
+export type ExtractionResultSource = "claude" | "fake";
+
 export interface ExtractionProvider {
+  readonly source?: ExtractionResultSource;
   extract(params: {
     agents: readonly AgentInstructionInput[];
     currency: Currency;
@@ -72,6 +75,7 @@ export function isLiveClaudeConfigured(): boolean {
 
 export function createClaudeExtractionProvider(): ExtractionProvider {
   return {
+    source: "claude",
     async extract({ agents, currency, timeoutMs, maxTokens }) {
       const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
       const limitConfirmed =
@@ -135,6 +139,7 @@ export function createClaudeExtractionProvider(): ExtractionProvider {
  */
 export function createFakeExtractionProvider(): ExtractionProvider {
   return {
+    source: "fake",
     async extract({ agents }) {
       const rules: ExtractionResponse["rules"] = [];
       const unparsed: string[] = [];

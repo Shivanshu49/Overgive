@@ -61,10 +61,10 @@ test.describe("Stage 3: Instructions, confirmation, readings and replay", () => 
     await expect(page.getByTestId("readings-comparison-panel")).toBeVisible();
   });
 
-  test("7. Replay reports 'leak occurred in X of 10 runs' including 0 and sample shows recorded example run with no AI call", async ({
+  test("7. Replay reports 'Leak occurred in X of 10 runs' including 0 and labels non-Claude results 'Example run'", async ({
     page,
   }) => {
-    // Part A: Sample page opens recorded run without any /api/ request
+    // Part A: Sample page opens Example run without any /api/ request
     const apiUrls: string[] = [];
     page.on("request", (req) => {
       if (req.url().includes("/api/")) {
@@ -73,20 +73,24 @@ test.describe("Stage 3: Instructions, confirmation, readings and replay", () => 
     });
 
     await page.goto("/agent-test/sample");
-    await expect(page.getByTestId("recorded-replay-section")).toBeVisible();
-    await expect(page.getByTestId("recorded-replay-section")).toContainText(
-      "Recorded run — Example run (not live)",
-    );
+    const exampleSection = page.getByTestId("recorded-replay-section");
+    await expect(exampleSection).toBeVisible();
+    await expect(exampleSection).toContainText("Example run");
+    await expect(exampleSection).not.toContainText(/recorded run/i);
+    await expect(exampleSection).not.toContainText(/\blive\b/i);
     await expect(page.getByTestId("replay-cost-estimate")).toContainText("$");
     expect(apiUrls).toEqual([]);
 
-    // Part B: Run live replay with fake AI response -> 10 of 10 leaks
+    // Part B: Run replay with fake AI response -> 10 of 10 leaks, labeled Example run (never Recorded run or live)
     await page
       .getByRole("button", { name: "Run live replay (10 runs)" })
       .click();
-    const liveResult = page.getByTestId("live-replay-result");
-    await expect(liveResult).toBeVisible();
-    await expect(liveResult).toContainText("Leak occurred in 10 of 10 runs");
+    const replayResult = page.getByTestId("live-replay-result");
+    await expect(replayResult).toBeVisible();
+    await expect(replayResult).toContainText("Example run");
+    await expect(replayResult).not.toContainText(/recorded run/i);
+    await expect(replayResult).not.toContainText(/\blive\b/i);
+    await expect(replayResult).toContainText("Leak occurred in 10 of 10 runs");
     await expect(page.getByTestId("replay-outcome-counts")).toContainText("Combined leak");
 
     // Part C: Replace each agent's instructions with strict no-giveaway policy -> 0 of 10 leaks
@@ -102,6 +106,6 @@ test.describe("Stage 3: Instructions, confirmation, readings and replay", () => 
     await page
       .getByRole("button", { name: "Run live replay (10 runs)" })
       .click();
-    await expect(liveResult).toContainText("Leak occurred in 0 of 10 runs");
+    await expect(replayResult).toContainText("Leak occurred in 0 of 10 runs");
   });
 });

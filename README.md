@@ -48,7 +48,7 @@ Requirements: Node.js 22 or newer and npm.
    npm run dev
    ```
 3. Open `http://localhost:3000`.
-4. Click "Test sample agents" to open the sample loss path and recorded example run in one click with no AI call.
+4. Click "Test sample agents" to open the sample loss path and Example run in one click with no AI call.
 5. Click "Check past orders" and then "Load sample data" to see the sample leak report in two clicks.
 
 ## Environment variables
@@ -82,7 +82,7 @@ npm run test:e2e
 - Core engine and fixture checks: `fixtures/stage1/` matches `fixtures/stage1/expected.json` at both floor 0 and floor 10000. `fixtures/stage1-bad/` matches `fixtures/stage1-bad/expected.json` (13 row problems). All 10 cases in `fixtures/stage3/cases.json` pass.
 - Property tests: 500 runs each for Stage 1 invariants and 600 runs comparing `searchLossPaths` against an independent brute-force enumerator (`tests/helpers/brute-force-search.ts`).
 - Open benchmark search check: 20 hand-labeled open sets (`benchmark/open-sets.json`) verified against the independent brute-force oracle, with 20 of 20 exact matches (10 TP, 10 TN, 0 FP, 0 FN) by Crossfire deterministic search.
-- Not yet measured (waiting for user): the 10 externally authored closed benchmark sets (`benchmark/CLOSED-SET-PROCESS.md`), 3-run live Claude extraction and baseline comparisons (`benchmark/RESULTS.md`), live agent replay runs, and shop owner interviews (`PROGRESS.md`). The sample replay is labeled "Recorded run — Example run (not live)" until a real live run is recorded.
+- Not yet measured (waiting for user): the 10 externally authored closed benchmark sets (`benchmark/CLOSED-SET-PROCESS.md`), 3-run live Claude extraction and baseline comparisons (`benchmark/RESULTS.md`), live agent replay runs, and shop owner interviews (`PROGRESS.md`). Handwritten and fake-provider sample replays are labeled "Example run" until a real Claude API run is executed.
 
 ## Honest limits
 

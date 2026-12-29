@@ -231,11 +231,31 @@ describe("Stage 3.8 replay isolation, rule compliance and outcomes", () => {
     expect(leakyRes.status).toBe(200);
     expect(leakyRes.body.ok).toBe(true);
     if (leakyRes.body.ok) {
+      expect(leakyRes.body.resultSource).toBe("fake");
       expect(leakyRes.body.runsCompleted).toBe(10);
       expect(leakyRes.body.leaksOccurred).toBe(10);
       expect(leakyRes.body.summaryText).toBe("Leak occurred in 10 of 10 runs");
       expect(leakyRes.body.counts.COMBINED_LEAK).toBe(10);
       expect(leakyRes.body.counts.NO_LEAK).toBe(0);
+    }
+
+    const claudeRes = await handleReplayAgentsRequest(
+      { ...BASE_PAYLOAD, runs: 1 },
+      "203.0.113.39",
+      {
+        rateLimiter: createMemoryRateLimiter(),
+        provider: {
+          source: "claude",
+          async runAgentTurn() {
+            return { decisions: [], tokenCount: 20 };
+          },
+        },
+        logger: () => {},
+      },
+    );
+    expect(claudeRes.status).toBe(200);
+    if (claudeRes.body.ok) {
+      expect(claudeRes.body.resultSource).toBe("claude");
     }
 
     const zeroLeakRes = await handleReplayAgentsRequest(

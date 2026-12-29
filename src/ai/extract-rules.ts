@@ -4,6 +4,7 @@ import {
   DEFAULT_AI_TIMEOUT_MS,
   DEFAULT_EXTRACTION_MAX_TOKENS,
   type ExtractionProvider,
+  type ExtractionResultSource,
   ProviderNotConfiguredError,
   ProviderTimeoutError,
   getDefaultExtractionProvider,
@@ -34,6 +35,7 @@ export interface ExtractRouteOutcome {
     | {
         ok: true;
         requestId: string;
+        resultSource: ExtractionResultSource;
         tokenCount: number;
         rules: ExtractedRule[];
         rejectedRules: RejectedExtractedRule[];
@@ -177,6 +179,7 @@ export async function handleExtractRulesRequest(
     return finish(200, {
       ok: true,
       requestId,
+      resultSource: provider.source ?? "fake",
       tokenCount,
       rules: quoteChecked.accepted,
       rejectedRules: quoteChecked.rejected,

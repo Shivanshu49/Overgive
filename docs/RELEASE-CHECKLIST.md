@@ -24,7 +24,7 @@ npm run test:e2e
 ## 3. Post-deploy verification (private window and phone)
 1. Check `GET https://<your-domain>/api/health` returns `200` and `{"ok":true,"service":"crossfire"}`.
 2. Open `https://<your-domain>/` in a private browser window on desktop and on a phone:
-   - Click **Test sample agents** -> confirm loss path, shared budget (₹150.00) and recorded example run load in 1 click.
+   - Click **Test sample agents** -> confirm loss path, shared budget (₹150.00) and Example run load in 1 click.
    - Click **Check past orders** -> **Load sample data** -> confirm `₹150.01 lost across 3 orders because giveaways combined.` loads in 2 clicks with zero network requests containing order data.
    - Open `/privacy`, `/terms`, `/robots.txt`, `/sitemap.xml`, and a bad URL (confirm custom 404).
    - Inspect response headers for `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Strict-Transport-Security`.

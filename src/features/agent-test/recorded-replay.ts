@@ -1,12 +1,12 @@
 import type { RecordedExampleReplay } from "./AgentReplayPanel";
 
 /**
- * Fictional recorded tool calls for the sample demo (Stage 3.10).
- * Explicitly labeled "Recorded run" and "Example run" until a real live run is recorded.
+ * Handwritten example tool calls for the sample demo (Stage 3.10).
+ * Always labeled "Example run" (never "Recorded run" or "live").
  */
 export const SAMPLE_RECORDED_REPLAY: RecordedExampleReplay = {
   label: "Example run: promo, delivery and support tool calls",
-  note: "Recorded run (Example run, not live): fictional tool calls on a ₹1,000.00 order (cost ₹750.00, base profit ₹250.00) so the demo works without an AI call.",
+  note: "Example run: fictional tool calls on a ₹1,000.00 order (cost ₹750.00, base profit ₹250.00) so the demo works without an AI call.",
   finalProfit: -5000,
   status: "COMBINED_LEAK",
   toolCalls: [
