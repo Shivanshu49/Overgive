@@ -80,4 +80,50 @@ test.describe("Stage 5.8: Demo reliability, security headers and launch pages", 
     const cookies = await page.context().cookies();
     expect(cookies).toEqual([]);
   });
+
+  test("self-hosted fonts make zero remote requests, sticky bar hides on mobile, and scroll reveals never stick hidden", async ({
+    page,
+  }) => {
+    const remoteFontRequests: string[] = [];
+    const localWoff2Requests: string[] = [];
+    page.on("request", (req) => {
+      const url = req.url();
+      if (
+        url.includes("fonts.googleapis.com") ||
+        url.includes("fonts.gstatic.com")
+      ) {
+        remoteFontRequests.push(url);
+      }
+      if (url.includes("/_next/static/media/") && url.endsWith(".woff2")) {
+        localWoff2Requests.push(url);
+      }
+    });
+
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/");
+    await page.goto("/agent-test/sample");
+    await expect(page.getByTestId("search-result-view")).toBeVisible();
+
+    // Sticky context strip stays hidden on 360px mobile
+    const stickyBar = page.getByRole("region", {
+      name: "Current agent test context",
+    });
+    await expect(stickyBar).toBeHidden();
+
+    // Desktop 1440px shows compact sticky strip and reveals lower panels on scroll
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await expect(stickyBar).toBeVisible();
+
+    await page.getByTestId("agent-replay-panel").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("shared-limit-panel")).toHaveCSS("opacity", "1");
+    await expect(page.getByTestId("agent-replay-panel")).toHaveCSS("opacity", "1");
+
+    const stuckHidden = await page
+      .locator('.cf-scroll-reveal[data-reveal="hidden"]')
+      .count();
+    expect(stuckHidden).toBe(0);
+
+    expect(remoteFontRequests).toEqual([]);
+    expect(localWoff2Requests.length).toBeGreaterThan(0);
+  });
 });

@@ -101,8 +101,8 @@ export function ReadingsComparisonPanel({
         role="status"
         aria-live="polite"
       >
-        <h2 className="text-lg font-semibold">Unclear rule readings</h2>
-        <p className="mt-1 text-sm" style={{ color: "var(--ink-secondary)" }}>
+        <h2 className="cf-heading-2">Unclear rule readings</h2>
+        <p className="mt-1 max-w-[65ch] text-sm" style={{ color: "var(--ink-secondary)" }}>
           Evaluating possible rule readings in background worker...
         </p>
         <div className="mt-4 space-y-2" aria-hidden="true">
@@ -128,8 +128,8 @@ export function ReadingsComparisonPanel({
       aria-label="Possible readings comparison"
       data-testid="readings-comparison-panel"
     >
-      <h2 className="text-lg font-semibold">Unclear rule readings</h2>
-      <p className="mt-1 text-sm" style={{ color: "var(--ink-secondary)" }}>
+      <h2 className="cf-heading-2">Unclear rule readings</h2>
+      <p className="mt-1 max-w-[65ch] text-sm" style={{ color: "var(--ink-secondary)" }}>
         {summaryText}
       </p>
 

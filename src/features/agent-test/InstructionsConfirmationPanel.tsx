@@ -73,6 +73,10 @@ export function InstructionsConfirmationPanel({
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<RuleDraft | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
+  const nextAgentKeyRef = useRef(agents.length + 1);
+  const [agentKeys, setAgentKeys] = useState<string[]>(() =>
+    agents.map((_, idx) => `agent-${idx + 1}`),
+  );
   const extractAbortRef = useRef<AbortController | null>(null);
   const editorMotion = useAnimatedDisclosure(false);
 
@@ -114,6 +118,9 @@ export function InstructionsConfirmationPanel({
     if (agents.length >= MAX_AGENTS_COUNT) {
       return;
     }
+    const newKey = `agent-${nextAgentKeyRef.current}`;
+    nextAgentKeyRef.current += 1;
+    setAgentKeys((prev) => [...prev.slice(0, agents.length), newKey]);
     onAgentsChange([...agents, { name: "", instructions: "" }]);
   };
 
@@ -121,6 +128,7 @@ export function InstructionsConfirmationPanel({
     if (agents.length <= 1) {
       return;
     }
+    setAgentKeys((prev) => prev.filter((_, i) => i !== index));
     onAgentsChange(agents.filter((_, i) => i !== index));
   };
 
@@ -258,8 +266,8 @@ export function InstructionsConfirmationPanel({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold">Read rules from agent instructions</h2>
-          <p className="mt-1 text-sm" style={{ color: "var(--ink-secondary)" }}>
+          <h2 className="cf-heading-2">Read rules from agent instructions</h2>
+          <p className="mt-1 max-w-[65ch] text-sm" style={{ color: "var(--ink-secondary)" }}>
             Enter a separate name and instruction text for each agent. Each extracted rule keeps its agent, and in replay each agent sees only its own instructions.
           </p>
         </div>
@@ -276,7 +284,7 @@ export function InstructionsConfirmationPanel({
       <div className="mt-4 space-y-4">
         {agents.map((agent, index) => (
           <div
-            key={index}
+            key={agentKeys[index] ?? `agent-slot-${index}`}
             className="cf-subtle p-4"
             data-testid={`agent-instruction-card-${index}`}
           >
@@ -394,12 +402,9 @@ export function InstructionsConfirmationPanel({
       {extractError && (
         <div
           role="alert"
-          className="mt-4 rounded-md border p-3 text-sm"
-          style={{
-            backgroundColor: "var(--status-loss-bg)",
-            borderColor: "var(--status-loss-border)",
-            color: "var(--status-loss-ink)",
-          }}
+          className="cf-status-card mt-4 p-3.5 text-sm"
+          data-tone="loss"
+          style={{ color: "var(--status-loss-ink)" }}
         >
           {extractError}
         </div>
@@ -643,12 +648,9 @@ export function InstructionsConfirmationPanel({
 
       {rejectedRules.length > 0 && (
         <div
-          className="mt-5 rounded-md border p-4 text-sm"
-          style={{
-            backgroundColor: "var(--status-loss-bg)",
-            borderColor: "var(--status-loss-border)",
-            color: "var(--status-loss-ink)",
-          }}
+          className="cf-status-card mt-5 p-4 text-sm"
+          data-tone="loss"
+          style={{ color: "var(--status-loss-ink)" }}
         >
           <p className="font-medium">
             Rejected {rejectedRules.length} extracted rule

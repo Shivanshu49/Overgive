@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   type Currency,
   MAX_DOMAIN_MONEY_MINOR,
@@ -20,17 +20,20 @@ import {
   CheckIcon,
   ChevronDownIcon,
 } from "@/features/shared/MotionIcons";
+import { ScrollReveal } from "@/features/shared/ScrollReveal";
 import { useAnimatedSelection } from "@/features/shared/useDisclosureMotion";
 import { formatCombinedLeakHeadline } from "./report-copy";
 
 export interface LeakReportViewProps {
   report: LeakReport;
   onFloorChange: (floorMinor: number) => void;
+  isUpdatingFloor?: boolean;
   onOpenSourcesInAgentTest?: (sources: readonly string[]) => void;
   isTopGroupPrimary?: boolean;
 }
 
 const ORDERS_PER_PAGE = 50;
+const FLOOR_DEBOUNCE_MS = 150;
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
   COMBINED_LEAK: "Combined leak",
@@ -61,9 +64,10 @@ function OrderDetailPanel({
 
   return (
     <div
-      className={`cf-subtle cf-elevated ${
-        isClosing ? "cf-origin-exit" : "cf-origin-top-right"
+      className={`cf-subtle border-l-2 ${
+        isClosing ? "cf-origin-exit" : "cf-origin-top"
       } p-4 sm:p-5`}
+      style={{ borderLeftColor: "var(--border-strong)" }}
       data-testid={`order-detail-${order.orderId}`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -196,6 +200,7 @@ function OrderDetailPanel({
 export function LeakReportView({
   report,
   onFloorChange,
+  isUpdatingFloor = false,
   onOpenSourcesInAgentTest,
   isTopGroupPrimary = false,
 }: LeakReportViewProps) {
@@ -205,6 +210,15 @@ export function LeakReportView({
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "ALL">("ALL");
   const detailSelection = useAnimatedSelection(120);
   const [orderPage, setOrderPage] = useState(1);
+  const floorDebounceRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (floorDebounceRef.current !== null) {
+        window.clearTimeout(floorDebounceRef.current);
+      }
+    };
+  }, []);
 
   const filteredOrders = useMemo(() => {
     if (statusFilter === "ALL") {
@@ -228,6 +242,10 @@ export function LeakReportView({
 
   const handleFloorInput = (raw: string) => {
     setFloorText(raw);
+    if (floorDebounceRef.current !== null) {
+      window.clearTimeout(floorDebounceRef.current);
+      floorDebounceRef.current = null;
+    }
     const parsed = parseMoney(raw, {
       allowNegative: true,
       maxMinor: MAX_DOMAIN_MONEY_MINOR,
@@ -237,26 +255,22 @@ export function LeakReportView({
       return;
     }
     setFloorError(null);
-    onFloorChange(parsed);
+    floorDebounceRef.current = window.setTimeout(() => {
+      floorDebounceRef.current = null;
+      onFloorChange(parsed);
+    }, FLOOR_DEBOUNCE_MS);
   };
 
   return (
     <section
-      className="cf-peak-reveal space-y-6"
+      className="cf-peak-reveal space-y-8"
       aria-label="Past order leak report"
       data-testid="leak-report-view"
     >
       {/* Main number & floor control */}
       <div
-        className="cf-elevated rounded-lg border p-5 sm:p-6"
-        style={{
-          backgroundColor: hasCombinedLeak
-            ? "var(--status-loss-bg)"
-            : "var(--status-ok-bg)",
-          borderColor: hasCombinedLeak
-            ? "var(--status-loss-border)"
-            : "var(--status-ok-border)",
-        }}
+        className="cf-status-card p-5 sm:p-6"
+        data-tone={hasCombinedLeak ? "loss" : "ok"}
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -267,7 +281,9 @@ export function LeakReportView({
               <span
                 className="cf-pop inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium"
                 style={{
-                  backgroundColor: "var(--surface-panel)",
+                  backgroundColor: hasCombinedLeak
+                    ? "var(--status-loss-bg)"
+                    : "var(--status-ok-bg)",
                   borderColor: hasCombinedLeak
                     ? "var(--status-loss-border)"
                     : "var(--status-ok-border)",
@@ -285,7 +301,7 @@ export function LeakReportView({
               </span>
             </div>
             <h2
-              className="mt-1.5 text-xl font-semibold sm:text-2xl"
+              className="cf-heading-2 mt-2"
               style={{
                 color: hasCombinedLeak
                   ? "var(--status-loss-ink)"
@@ -295,7 +311,7 @@ export function LeakReportView({
             >
               {mainHeadline}
             </h2>
-            <p className="mt-2 text-xs" style={{ color: "var(--ink-secondary)" }}>
+            <p className="mt-2 max-w-[65ch] text-xs" style={{ color: "var(--ink-secondary)" }}>
               Needs-review orders are excluded from all loss totals. Profit excludes shipping, payment fees, tax and ads.
             </p>
           </div>
@@ -312,6 +328,16 @@ export function LeakReportView({
               value={floorText}
               onChange={(e) => handleFloorInput(e.target.value)}
             />
+            {isUpdatingFloor && !floorError && (
+              <p
+                role="status"
+                aria-live="polite"
+                className="mt-1 text-xs"
+                style={{ color: "var(--ink-muted)" }}
+              >
+                Updating report...
+              </p>
+            )}
             {floorError && (
               <p className="mt-1 text-xs" style={{ color: "var(--status-loss-ink)" }}>
                 {floorError}
@@ -396,11 +422,12 @@ export function LeakReportView({
       </div>
 
       {/* Top source combinations */}
-      <div className="cf-panel p-5 sm:p-6" data-testid="leak-groups-section">
-        <h3 className="text-base font-semibold">Top giveaway combinations</h3>
-        <p className="mt-1 text-sm" style={{ color: "var(--ink-secondary)" }}>
-          Grouped by unique sources in one smallest combination for each combined-leak order.
-        </p>
+      <ScrollReveal delayMs={35}>
+        <div className="cf-panel p-5 sm:p-6" data-testid="leak-groups-section">
+          <h3 className="cf-heading-3">Top giveaway combinations</h3>
+          <p className="mt-1 max-w-[65ch] text-sm" style={{ color: "var(--ink-secondary)" }}>
+            Grouped by unique sources in one smallest combination for each combined-leak order.
+          </p>
 
         {report.groups.length === 0 ? (
           <p className="mt-3 text-sm" style={{ color: "var(--ink-secondary)" }}>
@@ -467,19 +494,21 @@ export function LeakReportView({
             </table>
           </div>
         )}
-      </div>
+        </div>
+      </ScrollReveal>
 
       {/* Order list with expandable inline order detail */}
-      <div className="cf-panel p-5 sm:p-6" data-testid="orders-table-section">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-semibold">
-              Orders ({filteredOrders.length.toLocaleString()})
-            </h3>
-            <p className="mt-0.5 text-sm" style={{ color: "var(--ink-secondary)" }}>
-              Select any order row to inspect its step-by-step calculation.
-            </p>
-          </div>
+      <ScrollReveal delayMs={70}>
+        <div className="cf-panel p-5 sm:p-6" data-testid="orders-table-section">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="cf-heading-3">
+                Orders ({filteredOrders.length.toLocaleString()})
+              </h3>
+              <p className="mt-0.5 text-sm" style={{ color: "var(--ink-secondary)" }}>
+                Select any order row to inspect its step-by-step calculation.
+              </p>
+            </div>
           <label className="inline-flex items-center gap-2 text-sm">
             <span>Filter</span>
             <select
@@ -649,7 +678,8 @@ export function LeakReportView({
             </div>
           </div>
         )}
-      </div>
+        </div>
+      </ScrollReveal>
     </section>
   );
 }

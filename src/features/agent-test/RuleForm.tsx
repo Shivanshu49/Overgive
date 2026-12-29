@@ -11,7 +11,7 @@ import {
 } from "@/engine/money";
 import { type GiveawayRule, isRuleMustBePaid } from "@/engine/rules";
 import type { GiveawayType } from "@/engine/types";
-import { ChevronDownIcon } from "@/features/shared/MotionIcons";
+import { CheckIcon, ChevronDownIcon } from "@/features/shared/MotionIcons";
 import { useAnimatedDisclosure } from "@/features/shared/useDisclosureMotion";
 import { COMMON_EVENTS } from "./sample-data";
 import {
@@ -254,10 +254,10 @@ export function RuleForm({
   const baseProfit = price - cost;
 
   return (
-    <section className="space-y-6" aria-label="Agent rules and test product">
+    <section className="space-y-8" aria-label="Agent rules and test product">
       <div className="cf-panel p-5 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold">Test product and limit</h2>
+          <h2 className="cf-heading-2">Test product and limit</h2>
           <p className="text-sm" style={{ color: "var(--ink-secondary)" }}>
             Base profit before giveaways:{" "}
             <span className="tabular-money font-semibold" style={{ color: "var(--ink-primary)" }}>
@@ -361,12 +361,9 @@ export function RuleForm({
         {productError && (
           <p
             role="alert"
-            className="mt-3 rounded px-3 py-2 text-sm"
-            style={{
-              backgroundColor: "var(--status-loss-bg)",
-              color: "var(--status-loss-ink)",
-              border: "1px solid var(--status-loss-border)",
-            }}
+            className="cf-status-card mt-3 px-3.5 py-2.5 text-sm"
+            data-tone="loss"
+            style={{ color: "var(--status-loss-ink)" }}
           >
             {productError}
           </p>
@@ -374,8 +371,8 @@ export function RuleForm({
       </div>
 
       <div className="cf-panel p-5 sm:p-6">
-        <h2 className="text-lg font-semibold">Possible events</h2>
-        <p className="mt-1 text-sm" style={{ color: "var(--ink-secondary)" }}>
+        <h2 className="cf-heading-2">Possible events</h2>
+        <p className="mt-1 max-w-[65ch] text-sm" style={{ color: "var(--ink-secondary)" }}>
           Select the events that can happen on one order. Unselected events are excluded from the search.
         </p>
 
@@ -398,6 +395,9 @@ export function RuleForm({
                   className="h-4 w-4 accent-[var(--accent)]"
                 />
                 <span className="font-code text-xs sm:text-sm">{eventName}</span>
+                {checked && (
+                  <CheckIcon className="cf-pop text-[var(--accent)]" />
+                )}
               </label>
             );
           })}
@@ -434,8 +434,8 @@ export function RuleForm({
       <div className="cf-panel p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold">Giveaway rules ({rules.length})</h2>
-            <p className="mt-0.5 text-sm" style={{ color: "var(--ink-secondary)" }}>
+            <h2 className="cf-heading-2">Giveaway rules ({rules.length})</h2>
+            <p className="mt-0.5 max-w-[65ch] text-sm" style={{ color: "var(--ink-secondary)" }}>
               Add, edit or remove rules. Each step applies one permitted giveaway rule.
             </p>
           </div>
@@ -524,7 +524,7 @@ export function RuleForm({
         {editorMotion.isMounted && (
           <div
             className={`cf-subtle cf-elevated ${
-              editorMotion.isClosing ? "cf-origin-exit" : "cf-origin-top-right"
+              editorMotion.isClosing ? "cf-origin-exit" : "cf-origin-top"
             } mt-5 p-4 sm:p-5`}
             role="region"
             aria-label={editingRuleId ? `Edit rule ${editingRuleId}` : "Add new rule"}
@@ -762,6 +762,9 @@ export function RuleForm({
                                   className="h-4 w-4 accent-[var(--accent)]"
                                 />
                                 <span className="font-code text-xs">{other.id}</span>
+                                {isBlocked && (
+                                  <CheckIcon className="cf-pop text-[var(--accent)]" />
+                                )}
                               </label>
                             );
                           })}
@@ -791,12 +794,9 @@ export function RuleForm({
             {draftError && (
               <p
                 role="alert"
-                className="mt-3 rounded px-3 py-2 text-sm"
-                style={{
-                  backgroundColor: "var(--status-loss-bg)",
-                  color: "var(--status-loss-ink)",
-                  border: "1px solid var(--status-loss-border)",
-                }}
+                className="cf-status-card mt-3 px-3.5 py-2.5 text-sm"
+                data-tone="loss"
+                style={{ color: "var(--status-loss-ink)" }}
               >
                 {draftError}
               </p>

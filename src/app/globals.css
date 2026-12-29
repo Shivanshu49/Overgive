@@ -77,7 +77,7 @@
   --dur-fast: 150ms;
   --dur-base: 220ms;
   --dur-panel: 300ms;
-  --dur-reveal: 340ms;
+  --dur-reveal: 300ms;
 }
 
 @media (prefers-color-scheme: dark) {

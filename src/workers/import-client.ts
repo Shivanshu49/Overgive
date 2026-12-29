@@ -1,5 +1,5 @@
 import { buildReport } from "@/engine/report";
-import type { LeakReport } from "@/engine/types";
+import type { GiveawayInput, LeakReport, OrderInput } from "@/engine/types";
 import {
   type ImportProgress,
   type ImportSummary,
@@ -16,6 +16,15 @@ export type ImportWorkerOutcome =
 
 export interface ImportWorkerHandle {
   promise: Promise<ImportWorkerOutcome>;
+  cancel: () => void;
+}
+
+export type RecomputeWorkerOutcome =
+  | { kind: "done"; report: LeakReport }
+  | { kind: "canceled" };
+
+export interface RecomputeWorkerHandle {
+  promise: Promise<RecomputeWorkerOutcome>;
   cancel: () => void;
 }
 
@@ -90,8 +99,10 @@ export function runImportInWorker(
         summary: msg.summary,
         report: msg.report,
       });
-    } else {
+    } else if (msg.type === "error") {
       rejectPromise(new Error(msg.message));
+    } else {
+      rejectPromise(new Error("Import worker returned an unexpected message."));
     }
   };
 
@@ -105,9 +116,107 @@ export function runImportInWorker(
   };
 
   const payload: ImportWorkerRequest = {
+    kind: "import",
     requestId,
     ordersCsv: params.ordersCsv,
     giveawaysCsv: params.giveawaysCsv,
+    floor: params.floor,
+  };
+  worker.postMessage(payload);
+
+  return {
+    promise,
+    cancel: () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      cleanup();
+      resolvePromise({ kind: "canceled" });
+    },
+  };
+}
+
+export function runReportRecomputeInWorker(params: {
+  orders: readonly OrderInput[];
+  giveaways: readonly GiveawayInput[];
+  floor: number;
+}): RecomputeWorkerHandle {
+  const requestId = nextImportRequestId;
+  nextImportRequestId += 1;
+
+  if (typeof Worker === "undefined") {
+    let canceled = false;
+    const promise = Promise.resolve().then<RecomputeWorkerOutcome>(() => {
+      if (canceled) {
+        return { kind: "canceled" };
+      }
+      return {
+        kind: "done",
+        report: buildReport(params.orders, params.giveaways, params.floor),
+      };
+    });
+    return {
+      promise,
+      cancel: () => {
+        canceled = true;
+      },
+    };
+  }
+
+  const worker = new Worker(new URL("./import.worker.ts", import.meta.url), {
+    type: "module",
+  });
+
+  let settled = false;
+  let resolvePromise!: (outcome: RecomputeWorkerOutcome) => void;
+  let rejectPromise!: (error: Error) => void;
+
+  const promise = new Promise<RecomputeWorkerOutcome>((resolve, reject) => {
+    resolvePromise = resolve;
+    rejectPromise = reject;
+  });
+
+  const cleanup = () => {
+    worker.terminate();
+  };
+
+  worker.onmessage = (event: MessageEvent<ImportWorkerMessage>) => {
+    if (settled) {
+      return;
+    }
+    const msg = event.data;
+    if (msg.requestId !== requestId) {
+      return;
+    }
+    if (msg.type === "progress") {
+      return;
+    }
+    settled = true;
+    cleanup();
+    if (msg.type === "recompute-result") {
+      resolvePromise({ kind: "done", report: msg.report });
+    } else if (msg.type === "error") {
+      rejectPromise(new Error(msg.message));
+    } else {
+      rejectPromise(new Error("Report worker returned an unexpected message."));
+    }
+  };
+
+  worker.onerror = () => {
+    if (settled) {
+      return;
+    }
+    settled = true;
+    cleanup();
+    rejectPromise(new Error("Report worker stopped unexpectedly. Try again."));
+  };
+
+  const payload: ImportWorkerRequest = {
+    kind: "recompute",
+    requestId,
+    orders: params.orders,
+    giveaways: params.giveaways,
     floor: params.floor,
   };
   worker.postMessage(payload);

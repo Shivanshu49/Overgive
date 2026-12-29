@@ -1,10 +1,17 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { formatMoney } from "@/engine/money";
 import { buildReport } from "@/engine/report";
 import type { LeakReport } from "@/engine/types";
 import { buildAgentTestSourcesHref } from "@/features/agent-test/source-prefill";
+import { CheckIcon } from "@/features/shared/MotionIcons";
+import {
+  StickyContextBar,
+  type StickyContextItem,
+} from "@/features/shared/StickyContextBar";
 import {
   type ImportProgress,
   type ImportSummary,
@@ -14,9 +21,10 @@ import {
 } from "@/import/csv-import";
 import {
   type ImportWorkerHandle,
+  type RecomputeWorkerHandle,
   runImportInWorker,
+  runReportRecomputeInWorker,
 } from "@/workers/import-client";
-import { LeakReportView } from "./LeakReportView";
 import { SAMPLE_GIVEAWAYS_CSV, SAMPLE_ORDERS_CSV } from "./sample-csv";
 import {
   GIVEAWAYS_TEMPLATE_CSV,
@@ -25,6 +33,22 @@ import {
 } from "./templates";
 
 const PROBLEMS_PER_PAGE = 50;
+const WORKER_RECOMPUTE_ROW_THRESHOLD = 2_000;
+
+const LeakReportView = dynamic(
+  () => import("./LeakReportView").then((m) => m.LeakReportView),
+  {
+    loading: () => (
+      <div className="cf-panel space-y-3 p-5 sm:p-6" role="status" aria-live="polite">
+        <p className="text-sm font-medium" style={{ color: "var(--ink-secondary)" }}>
+          Loading leak report...
+        </p>
+        <div className="cf-skeleton-bar h-5 w-2/3" aria-hidden="true" />
+        <div className="cf-skeleton-bar h-4 w-1/2" aria-hidden="true" />
+      </div>
+    ),
+  },
+);
 
 export function LeakReportWorkspace() {
   const router = useRouter();
@@ -42,29 +66,102 @@ export function LeakReportWorkspace() {
     report: LeakReport;
   } | null>(null);
   const [floor, setFloor] = useState<number>(0);
-  const deferredFloor = useDeferredValue(floor);
   const [confirmedPartial, setConfirmedPartial] = useState(false);
   const [hasUncheckedUpload, setHasUncheckedUpload] = useState(false);
   const [problemPage, setProblemPage] = useState(1);
+  const [dragTarget, setDragTarget] = useState<"orders" | "giveaways" | null>(null);
+  const [downloadedTemplate, setDownloadedTemplate] = useState<
+    "orders" | "giveaways" | null
+  >(null);
+  const downloadTimerRef = useRef<number | null>(null);
+  const recomputeWorkerRef = useRef<RecomputeWorkerHandle | null>(null);
 
-  // Reuse the worker-computed report on load; only recompute if the user edits floor.
+  const isLargeDataset = Boolean(
+    summary &&
+      !summary.stopped &&
+      summary.orders.length > WORKER_RECOMPUTE_ROW_THRESHOLD,
+  );
+  const needsWorkerRecompute = Boolean(
+    isLargeDataset && workerReport && workerReport.floor !== floor,
+  );
+
+  // Offload floor recomputation to the import worker for large CSVs (>2,000 rows).
+  useEffect(() => {
+    if (!summary || summary.stopped || !needsWorkerRecompute) {
+      return;
+    }
+    recomputeWorkerRef.current?.cancel();
+    let active = true;
+    const handle = runReportRecomputeInWorker({
+      orders: summary.orders,
+      giveaways: summary.giveaways,
+      floor,
+    });
+    recomputeWorkerRef.current = handle;
+
+    handle.promise
+      .then((outcome) => {
+        if (!active || recomputeWorkerRef.current !== handle) {
+          return;
+        }
+        recomputeWorkerRef.current = null;
+        if (outcome.kind === "done") {
+          setWorkerReport({ floor, report: outcome.report });
+        }
+      })
+      .catch(() => {
+        if (recomputeWorkerRef.current === handle) {
+          recomputeWorkerRef.current = null;
+        }
+      });
+
+    return () => {
+      active = false;
+      handle.cancel();
+    };
+  }, [summary, floor, needsWorkerRecompute]);
+
+  // Reuse worker-computed report whenever floor matches; keep small sets instant after debounce.
   const report = useMemo(() => {
     if (!summary || summary.stopped || summary.orders.length === 0) {
       return null;
     }
-    if (workerReport && workerReport.floor === deferredFloor) {
+    if (workerReport && workerReport.floor === floor) {
       return workerReport.report;
     }
-    return buildReport(summary.orders, summary.giveaways, deferredFloor);
-  }, [summary, workerReport, deferredFloor]);
+    if (summary.orders.length > WORKER_RECOMPUTE_ROW_THRESHOLD) {
+      return workerReport?.report ?? null;
+    }
+    return buildReport(summary.orders, summary.giveaways, floor);
+  }, [summary, workerReport, floor]);
 
   const workerRef = useRef<ImportWorkerHandle | null>(null);
 
   useEffect(() => {
     return () => {
       workerRef.current?.cancel();
+      recomputeWorkerRef.current?.cancel();
+      if (downloadTimerRef.current !== null) {
+        window.clearTimeout(downloadTimerRef.current);
+      }
     };
   }, []);
+
+  const handleTemplateDownload = (kind: "orders" | "giveaways") => {
+    if (kind === "orders") {
+      triggerCsvDownload("orders-template.csv", ORDERS_TEMPLATE_CSV);
+    } else {
+      triggerCsvDownload("giveaways-template.csv", GIVEAWAYS_TEMPLATE_CSV);
+    }
+    setDownloadedTemplate(kind);
+    if (downloadTimerRef.current !== null) {
+      window.clearTimeout(downloadTimerRef.current);
+    }
+    downloadTimerRef.current = window.setTimeout(() => {
+      downloadTimerRef.current = null;
+      setDownloadedTemplate(null);
+    }, 1800);
+  };
 
   const runImport = useCallback((oCsv: string, gCsv: string, floorMinor: number) => {
     workerRef.current?.cancel();
@@ -193,137 +290,246 @@ export function LeakReportWorkspace() {
       )
     : [];
 
+  const stickyItems = useMemo<StickyContextItem[]>(() => {
+    if (!report || !confirmedPartial) {
+      return [];
+    }
+    const currency = report.currency ?? "INR";
+    const combinedCount = report.summary.COMBINED_LEAK.count;
+    return [
+      {
+        label: "Combined leaks",
+        value:
+          combinedCount > 0
+            ? `${formatMoney(report.summary.COMBINED_LEAK.leakTotal, currency)} (${combinedCount})`
+            : "None",
+        mono: true,
+        tone: combinedCount > 0 ? "loss" : "ok",
+      },
+      {
+        label: "Limit",
+        value: formatMoney(report.floor, currency),
+        mono: true,
+      },
+      {
+        label: "Valid orders",
+        value: (summary?.validOrderCount ?? report.orders.length).toLocaleString(),
+        mono: true,
+      },
+      {
+        label: "Review",
+        value: report.summary.NEEDS_REVIEW.count.toLocaleString(),
+        mono: true,
+        tone: report.summary.NEEDS_REVIEW.count > 0 ? "warn" : "default",
+      },
+    ];
+  }, [report, confirmedPartial, summary]);
+
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-      <header className="mb-8">
-        <h1 className="text-2xl font-semibold sm:text-3xl">Check past orders</h1>
-        <p className="mt-2 max-w-2xl text-base" style={{ color: "var(--ink-secondary)" }}>
-          Find where past discounts, refunds and used credits combined below your profit limit.{" "}
-          <strong className="font-semibold" style={{ color: "var(--ink-primary)" }}>
-            Your files stay in this browser.
-          </strong>{" "}
-          Nothing is uploaded to any server or stored after you close this tab.
-        </p>
-      </header>
+    <>
+      {stickyItems.length > 0 && (
+        <StickyContextBar
+          ariaLabel="Current leak report summary"
+          title="Past order leak report"
+          items={stickyItems}
+        />
+      )}
 
-      <section className="cf-panel p-5 sm:p-6" aria-label="Upload CSV files">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold">Load orders and giveaways</h2>
-            <p className="mt-0.5 text-sm" style={{ color: "var(--ink-secondary)" }}>
-              Up to 5 MB and {MAX_CSV_ROWS.toLocaleString()} rows per UTF-8 CSV file.
-            </p>
-          </div>
-          <button
-            type="button"
-            className={`cf-btn ${activePrimaryCta === "load-sample" ? "cf-btn-primary" : "cf-btn-secondary"}`}
-            onClick={handleLoadSample}
-            disabled={isLoading}
-          >
-            Load sample data
-          </button>
-        </div>
-
-        <div className="cf-subtle mt-4 p-4 text-sm">
-          <p className="font-semibold">Two rules that prevent double counting</p>
-          <ol className="mt-2 list-decimal space-y-1 pl-5" style={{ color: "var(--ink-secondary)" }}>
-            <li>
-              <span className="font-code">price</span> is the list price before any discount. Do not enter a price that already includes the discount.
-            </li>
-            <li>
-              Record a credit only after the customer uses it. Link it to the order that caused the credit, not the order where the customer spent it. Do not also subtract it from the later order.
-            </li>
-          </ol>
-        </div>
-
-        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="cf-subtle p-4">
-            <label htmlFor="cf-orders-file" className="block text-sm font-semibold">
-              1. orders.csv
-            </label>
-            <p className="mt-1 text-xs" style={{ color: "var(--ink-secondary)" }}>
-              Columns: order_id, customer_id, ordered_at, currency, price, cost, item_returned
-            </p>
-            <input
-              id="cf-orders-file"
-              type="file"
-              accept=".csv,text/csv,text/plain"
-              className="cf-file-input mt-3 block w-full text-sm"
-              onChange={(e) => void handleFilePick("orders", e.target.files?.[0])}
-            />
-            {ordersFileName && (
-              <p className="mt-2 text-xs font-medium" style={{ color: "var(--accent)" }}>
-                Loaded: {ordersFileName}
+      <div className="cf-container py-8 sm:py-10">
+        <div className="cf-grid">
+          <div className="col-span-12 space-y-8">
+            <header>
+              <h1 className="cf-heading-1">Check past orders</h1>
+              <p
+                className="cf-prose mt-2"
+                style={{ color: "var(--ink-secondary)" }}
+              >
+                Find where past discounts, refunds and used credits combined below your profit limit.{" "}
+                <strong className="font-semibold" style={{ color: "var(--ink-primary)" }}>
+                  Your files stay in this browser.
+                </strong>{" "}
+                Nothing is uploaded to any server or stored after you close this tab.
               </p>
-            )}
-            <button
-              type="button"
-              className="cf-btn cf-btn-ghost mt-2 px-2 text-xs"
-              onClick={() =>
-                triggerCsvDownload("orders-template.csv", ORDERS_TEMPLATE_CSV)
-              }
-            >
-              Download orders template
-            </button>
-          </div>
+            </header>
 
-          <div className="cf-subtle p-4">
-            <label htmlFor="cf-giveaways-file" className="block text-sm font-semibold">
-              2. giveaways.csv
-            </label>
-            <p className="mt-1 text-xs" style={{ color: "var(--ink-secondary)" }}>
-              Columns: giveaway_id, order_id, type, source, amount, occurred_at
-            </p>
-            <input
-              id="cf-giveaways-file"
-              type="file"
-              accept=".csv,text/csv,text/plain"
-              className="cf-file-input mt-3 block w-full text-sm"
-              onChange={(e) =>
-                void handleFilePick("giveaways", e.target.files?.[0])
-              }
-            />
-            {giveawaysFileName && (
-              <p className="mt-2 text-xs font-medium" style={{ color: "var(--accent)" }}>
-                Loaded: {giveawaysFileName}
-              </p>
-            )}
-            <button
-              type="button"
-              className="cf-btn cf-btn-ghost mt-2 px-2 text-xs"
-              onClick={() =>
-                triggerCsvDownload("giveaways-template.csv", GIVEAWAYS_TEMPLATE_CSV)
-              }
-            >
-              Download giveaways template
-            </button>
-          </div>
-        </div>
+            <section className="cf-panel p-5 sm:p-6" aria-label="Upload CSV files">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="cf-heading-2">Load orders and giveaways</h2>
+                  <p className="mt-0.5 text-sm" style={{ color: "var(--ink-secondary)" }}>
+                    Up to 5 MB and {MAX_CSV_ROWS.toLocaleString()} rows per UTF-8 CSV file.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className={`cf-btn ${activePrimaryCta === "load-sample" ? "cf-btn-primary" : "cf-btn-secondary"}`}
+                  onClick={handleLoadSample}
+                  disabled={isLoading}
+                >
+                  Load sample data
+                </button>
+              </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            className={`cf-btn ${activePrimaryCta === "check-uploaded" ? "cf-btn-primary" : "cf-btn-secondary"}`}
-            disabled={isLoading || !ordersCsv || !giveawaysCsv}
-            onClick={handleAnalyzeUploaded}
-          >
-            {isLoading ? "Checking files..." : "Check uploaded files"}
-          </button>
-        </div>
+              <div className="cf-subtle mt-4 p-4 text-sm">
+                <p className="font-semibold">Two rules that prevent double counting</p>
+                <ol
+                  className="mt-2 max-w-[65ch] list-decimal space-y-1 pl-5"
+                  style={{ color: "var(--ink-secondary)" }}
+                >
+                  <li>
+                    <span className="font-code">price</span> is the list price before any discount. Do not enter a price that already includes the discount.
+                  </li>
+                  <li>
+                    Record a credit only after the customer uses it. Link it to the order that caused the credit, not the order where the customer spent it. Do not also subtract it from the later order.
+                  </li>
+                </ol>
+              </div>
 
-        {fileError && (
-          <div
-            role="alert"
-            className="mt-4 rounded-md border p-3 text-sm"
-            style={{
-              backgroundColor: "var(--status-loss-bg)",
-              borderColor: "var(--status-loss-border)",
-              color: "var(--status-loss-ink)",
-            }}
-          >
-            {fileError}
-          </div>
-        )}
+              <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div
+                  className="cf-dropzone p-4"
+                  data-drag-active={dragTarget === "orders" ? "true" : "false"}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragTarget !== "orders") {
+                      setDragTarget("orders");
+                    }
+                  }}
+                  onDragLeave={() => {
+                    if (dragTarget === "orders") {
+                      setDragTarget(null);
+                    }
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragTarget(null);
+                    void handleFilePick("orders", e.dataTransfer.files?.[0]);
+                  }}
+                >
+                  <label htmlFor="cf-orders-file" className="block text-sm font-semibold">
+                    1. orders.csv
+                  </label>
+                  <p className="mt-1 text-xs" style={{ color: "var(--ink-secondary)" }}>
+                    Columns: order_id, customer_id, ordered_at, currency, price, cost, item_returned
+                  </p>
+                  <input
+                    id="cf-orders-file"
+                    type="file"
+                    accept=".csv,text/csv,text/plain"
+                    className="cf-file-input mt-3 block w-full text-sm"
+                    onChange={(e) => void handleFilePick("orders", e.target.files?.[0])}
+                  />
+                  {ordersFileName && (
+                    <p
+                      className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium"
+                      style={{ color: "var(--accent)" }}
+                    >
+                      <CheckIcon className="cf-pop" />
+                      <span>Loaded: {ordersFileName}</span>
+                    </p>
+                  )}
+                  <div className="mt-2">
+                    <button
+                      type="button"
+                      className="cf-btn cf-btn-ghost px-2 text-xs"
+                      onClick={() => handleTemplateDownload("orders")}
+                    >
+                      {downloadedTemplate === "orders" && (
+                        <CheckIcon className="cf-pop text-[var(--accent)]" />
+                      )}
+                      <span>
+                        {downloadedTemplate === "orders"
+                          ? "Orders template downloaded"
+                          : "Download orders template"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  className="cf-dropzone p-4"
+                  data-drag-active={dragTarget === "giveaways" ? "true" : "false"}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragTarget !== "giveaways") {
+                      setDragTarget("giveaways");
+                    }
+                  }}
+                  onDragLeave={() => {
+                    if (dragTarget === "giveaways") {
+                      setDragTarget(null);
+                    }
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragTarget(null);
+                    void handleFilePick("giveaways", e.dataTransfer.files?.[0]);
+                  }}
+                >
+                  <label htmlFor="cf-giveaways-file" className="block text-sm font-semibold">
+                    2. giveaways.csv
+                  </label>
+                  <p className="mt-1 text-xs" style={{ color: "var(--ink-secondary)" }}>
+                    Columns: giveaway_id, order_id, type, source, amount, occurred_at
+                  </p>
+                  <input
+                    id="cf-giveaways-file"
+                    type="file"
+                    accept=".csv,text/csv,text/plain"
+                    className="cf-file-input mt-3 block w-full text-sm"
+                    onChange={(e) =>
+                      void handleFilePick("giveaways", e.target.files?.[0])
+                    }
+                  />
+                  {giveawaysFileName && (
+                    <p
+                      className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium"
+                      style={{ color: "var(--accent)" }}
+                    >
+                      <CheckIcon className="cf-pop" />
+                      <span>Loaded: {giveawaysFileName}</span>
+                    </p>
+                  )}
+                  <div className="mt-2">
+                    <button
+                      type="button"
+                      className="cf-btn cf-btn-ghost px-2 text-xs"
+                      onClick={() => handleTemplateDownload("giveaways")}
+                    >
+                      {downloadedTemplate === "giveaways" && (
+                        <CheckIcon className="cf-pop text-[var(--accent)]" />
+                      )}
+                      <span>
+                        {downloadedTemplate === "giveaways"
+                          ? "Giveaways template downloaded"
+                          : "Download giveaways template"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  className={`cf-btn ${activePrimaryCta === "check-uploaded" ? "cf-btn-primary" : "cf-btn-secondary"}`}
+                  disabled={isLoading || !ordersCsv || !giveawaysCsv}
+                  onClick={handleAnalyzeUploaded}
+                >
+                  {isLoading ? "Checking files..." : "Check uploaded files"}
+                </button>
+              </div>
+
+              {fileError && (
+                <div
+                  role="alert"
+                  className="cf-status-card mt-4 p-3.5 text-sm"
+                  data-tone="loss"
+                  style={{ color: "var(--status-loss-ink)" }}
+                >
+                  {fileError}
+                </div>
+              )}
 
         {isLoading && (
           <div
@@ -371,11 +577,11 @@ export function LeakReportWorkspace() {
 
       {summary && (
         <section
-          className="cf-panel mt-6 p-5 sm:p-6"
+          className="cf-panel p-5 sm:p-6"
           aria-label="Import check summary"
           data-testid="import-check-section"
         >
-          <h2 className="text-lg font-semibold">File check summary</h2>
+          <h2 className="cf-heading-2">File check summary</h2>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="cf-subtle p-3">
               <p className="text-xs" style={{ color: "var(--ink-secondary)" }}>
@@ -414,15 +620,16 @@ export function LeakReportWorkspace() {
           {summary.piiWarnings.length > 0 && (
             <div
               role="alert"
-              className="mt-4 rounded-md border p-4 text-sm"
-              style={{
-                backgroundColor: "var(--status-warn-bg)",
-                borderColor: "var(--status-warn-border)",
-                color: "var(--status-warn-ink)",
-              }}
+              className="cf-status-card mt-4 p-4 text-sm"
+              data-tone="warn"
             >
-              <p className="font-semibold">Personal data columns detected</p>
-              <ul className="mt-1 list-disc space-y-1 pl-5">
+              <p className="font-semibold" style={{ color: "var(--status-warn-ink)" }}>
+                Personal data columns detected
+              </p>
+              <ul
+                className="mt-1 list-disc space-y-1 pl-5"
+                style={{ color: "var(--ink-secondary)" }}
+              >
                 {summary.piiWarnings.map((w, i) => (
                   <li key={`${w.file}-${w.column}-${i}`}>{w.message}</li>
                 ))}
@@ -527,13 +734,10 @@ export function LeakReportWorkspace() {
 
               {!summary.stopped && summary.validOrderCount > 0 && !confirmedPartial && (
                 <div
-                  className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border p-4"
-                  style={{
-                    backgroundColor: "var(--status-warn-bg)",
-                    borderColor: "var(--status-warn-border)",
-                  }}
+                  className="cf-status-card mt-4 flex flex-wrap items-center justify-between gap-3 p-4"
+                  data-tone="warn"
                 >
-                  <p className="text-sm" style={{ color: "var(--status-warn-ink)" }}>
+                  <p className="max-w-[65ch] text-sm" style={{ color: "var(--status-warn-ink)" }}>
                     {summary.problems.length} row problem(s) were rejected. Orders with rejected giveaways are marked for review and excluded from loss totals.
                   </p>
                   <button
@@ -561,10 +765,11 @@ export function LeakReportWorkspace() {
       )}
 
       {report && confirmedPartial && (
-        <div className="mt-6">
+        <div>
           <LeakReportView
             report={report}
             onFloorChange={setFloor}
+            isUpdatingFloor={needsWorkerRecompute}
             isTopGroupPrimary={activePrimaryCta === "test-top-group"}
             onOpenSourcesInAgentTest={(sources) => {
               router.push(buildAgentTestSourcesHref(sources));
@@ -572,6 +777,9 @@ export function LeakReportWorkspace() {
           />
         </div>
       )}
-    </div>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }

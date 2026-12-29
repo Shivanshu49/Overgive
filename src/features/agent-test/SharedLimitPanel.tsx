@@ -248,7 +248,7 @@ export function SharedLimitPanel({
       data-testid="shared-limit-panel"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">Suggested shared limit</h2>
+        <h2 className="cf-heading-2">Suggested shared limit</h2>
         <p className="text-xs" style={{ color: "var(--ink-secondary)" }}>
           Overgive suggests this budget and does not enforce it in a real shop.
         </p>
@@ -315,18 +315,17 @@ export function SharedLimitPanel({
       {!plan.canPreventAllLeaks ? (
         <div
           role="alert"
-          className="cf-elevated mt-4 rounded-md border p-4 text-sm"
-          style={{
-            backgroundColor: "var(--status-loss-bg)",
-            borderColor: "var(--status-loss-border)",
-            color: "var(--status-loss-ink)",
-          }}
+          className="cf-status-card mt-4 p-4 text-sm"
+          data-tone="loss"
         >
-          <p className="inline-flex items-center gap-1.5 font-semibold">
+          <p
+            className="inline-flex items-center gap-1.5 font-semibold"
+            style={{ color: "var(--status-loss-ink)" }}
+          >
             <AlertIcon className="cf-pop" />
             <span>Must-be-paid rules exceed your margin</span>
           </p>
-          <p className="mt-1">
+          <p className="mt-1 max-w-[65ch]" style={{ color: "var(--ink-secondary)" }}>
             A limit on discounts and credits cannot prevent every leak on this
             product because must-be-paid rules alone exceed the margin above your
             floor. Do not treat this budget as a fix.
@@ -345,23 +344,18 @@ export function SharedLimitPanel({
         </div>
       ) : (
         <div
-          className="cf-elevated mt-4 rounded-md border p-4 text-sm"
-          style={{
-            backgroundColor:
-              reSearchHeadline.tone === "ok"
-                ? "var(--status-ok-bg)"
-                : "var(--status-warn-bg)",
-            borderColor:
-              reSearchHeadline.tone === "ok"
-                ? "var(--status-ok-border)"
-                : "var(--status-warn-border)",
-            color:
-              reSearchHeadline.tone === "ok"
-                ? "var(--status-ok-ink)"
-                : "var(--status-warn-ink)",
-          }}
+          className="cf-status-card mt-4 p-4 text-sm"
+          data-tone={reSearchHeadline.tone === "ok" ? "ok" : "warn"}
         >
-          <p className="inline-flex items-center gap-1.5 font-medium">
+          <p
+            className="inline-flex items-center gap-1.5 font-medium"
+            style={{
+              color:
+                reSearchHeadline.tone === "ok"
+                  ? "var(--status-ok-ink)"
+                  : "var(--status-warn-ink)",
+            }}
+          >
             {reSearchHeadline.tone === "ok" ? (
               <CheckIcon className="cf-pop" />
             ) : (
@@ -369,7 +363,7 @@ export function SharedLimitPanel({
             )}
             <span>Search with shared budget: {reSearchHeadline.title}</span>
           </p>
-          <p className="mt-1" style={{ color: "var(--ink-primary)" }}>
+          <p className="mt-1 max-w-[65ch]" style={{ color: "var(--ink-secondary)" }}>
             {reSearchHeadline.detail}
           </p>
         </div>

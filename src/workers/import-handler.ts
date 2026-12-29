@@ -10,6 +10,20 @@ export function processImportWorkerRequest(
   emit: (message: ImportWorkerMessage) => void,
 ): void {
   try {
+    if (request.kind === "recompute") {
+      const report = buildReport(
+        request.orders,
+        request.giveaways,
+        request.floor,
+      );
+      emit({
+        type: "recompute-result",
+        requestId: request.requestId,
+        report,
+      });
+      return;
+    }
+
     const summary = importCsvFiles(
       request.ordersCsv,
       request.giveawaysCsv,

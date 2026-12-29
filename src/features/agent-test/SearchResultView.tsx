@@ -206,14 +206,11 @@ export function SearchResultView({
       data-testid="search-result-view"
     >
       <div
-        className="cf-elevated rounded-lg border p-5 sm:p-6"
-        style={{
-          backgroundColor: toneStyles.bg,
-          borderColor: toneStyles.border,
-        }}
+        className="cf-status-card p-5 sm:p-6"
+        data-tone={headline.tone}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold" style={{ color: toneStyles.ink }}>
+          <h2 className="cf-heading-2" style={{ color: toneStyles.ink }}>
             {headline.title}
           </h2>
           <span
@@ -221,14 +218,14 @@ export function SearchResultView({
             style={{
               borderColor: toneStyles.border,
               color: toneStyles.ink,
-              backgroundColor: "var(--surface-panel)",
+              backgroundColor: toneStyles.bg,
             }}
           >
             {headline.tone === "ok" ? <CheckIcon /> : <AlertIcon />}
             <span>{toneStyles.badge}</span>
           </span>
         </div>
-        <p className="mt-2 text-sm" style={{ color: "var(--ink-primary)" }}>
+        <p className="mt-2 max-w-[65ch] text-sm" style={{ color: "var(--ink-secondary)" }}>
           {headline.detail}
         </p>
       </div>

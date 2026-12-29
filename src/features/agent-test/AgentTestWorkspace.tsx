@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   type AgentInstructionInput,
@@ -7,20 +8,23 @@ import {
   type RejectedExtractedRule,
   totalAgentInstructionChars,
 } from "@/shared/agent-types";
-import type { Currency } from "@/engine/money";
+import { type Currency, formatMoney } from "@/engine/money";
 import type { GiveawayRule } from "@/engine/rules";
 import {
   type SearchProgress,
   type SearchResult,
   searchLossPaths,
 } from "@/engine/search";
+import { ScrollReveal } from "@/features/shared/ScrollReveal";
+import {
+  StickyContextBar,
+  type StickyContextItem,
+} from "@/features/shared/StickyContextBar";
 import {
   type SearchWorkerHandle,
   runSearchInWorker,
 } from "@/workers/search-client";
-import { AgentReplayPanel } from "./AgentReplayPanel";
 import { InstructionsConfirmationPanel } from "./InstructionsConfirmationPanel";
-import { ReadingsComparisonPanel } from "./ReadingsComparisonPanel";
 import {
   type ReviewableRule,
   canRunSearchWithReviews,
@@ -39,11 +43,44 @@ import {
   SAMPLE_CONFIRMED_REVIEW_ITEMS,
 } from "./sample-data";
 import { SearchResultView } from "./SearchResultView";
-import { SharedLimitPanel } from "./SharedLimitPanel";
 import {
   createPrefilledSourceDrafts,
   parseSourcesFromHash,
 } from "./source-prefill";
+
+function PanelLoadingFallback({ label }: { label: string }) {
+  return (
+    <div className="cf-panel space-y-3 p-5 sm:p-6" role="status" aria-live="polite">
+      <p className="text-sm font-medium" style={{ color: "var(--ink-secondary)" }}>
+        {label}
+      </p>
+      <div className="cf-skeleton-bar h-4 w-2/3" aria-hidden="true" />
+      <div className="cf-skeleton-bar h-4 w-1/2" aria-hidden="true" />
+    </div>
+  );
+}
+
+const ReadingsComparisonPanel = dynamic(
+  () =>
+    import("./ReadingsComparisonPanel").then((m) => m.ReadingsComparisonPanel),
+  {
+    loading: () => <PanelLoadingFallback label="Loading rule readings..." />,
+  },
+);
+
+const SharedLimitPanel = dynamic(
+  () => import("./SharedLimitPanel").then((m) => m.SharedLimitPanel),
+  {
+    loading: () => <PanelLoadingFallback label="Loading shared limit..." />,
+  },
+);
+
+const AgentReplayPanel = dynamic(
+  () => import("./AgentReplayPanel").then((m) => m.AgentReplayPanel),
+  {
+    loading: () => <PanelLoadingFallback label="Loading agent replay..." />,
+  },
+);
 
 export interface AgentTestWorkspaceProps {
   autoRunOnMount?: boolean;
@@ -263,25 +300,86 @@ export function AgentTestWorkspace({
     };
   }, []);
 
+  const stickyItems = useMemo<StickyContextItem[]>(() => {
+    const statusItem: StickyContextItem = isSearching
+      ? { label: "Status", value: "Searching...", tone: "warn" }
+      : result === null
+        ? { label: "Status", value: "Ready to search" }
+        : result.status === "SEARCH_STOPPED"
+          ? { label: "Status", value: "State limit reached", tone: "warn" }
+          : result.status === "BASE_LOSS"
+            ? {
+                label: "Status",
+                value: "Already below limit",
+                tone: "loss",
+              }
+            : result.shortest
+              ? {
+                  label: "Lowest found",
+                  value: formatMoney(
+                    result.largest?.profit ?? result.shortest.profit,
+                    currency,
+                  ),
+                  mono: true,
+                  tone: "loss",
+                }
+              : {
+                  label: "Status",
+                  value: `Checked to ${result.maxSteps} steps`,
+                  tone: "ok",
+                };
+
+    return [
+      {
+        label: "Base margin",
+        value: formatMoney(price - cost, currency),
+        mono: true,
+      },
+      {
+        label: "Limit",
+        value: formatMoney(floor, currency),
+        mono: true,
+      },
+      {
+        label: "Rules",
+        value: String(rules.length),
+        mono: true,
+      },
+      statusItem,
+    ];
+  }, [price, cost, floor, currency, rules.length, isSearching, result]);
+
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-      <header className="mb-8">
-        <h1 className="text-2xl font-semibold sm:text-3xl">Agent rule test</h1>
-        <p className="mt-2 max-w-2xl text-base" style={{ color: "var(--ink-secondary)" }}>
-          Configure giveaway rules and test product numbers to find whether separate rules combine below your profit limit.
-        </p>
-      </header>
+    <>
+      <StickyContextBar
+        ariaLabel="Current agent test context"
+        title="Agent rule test"
+        items={stickyItems}
+      />
+
+      <div className="cf-container py-8 sm:py-10">
+        <div className="cf-grid">
+          <div className="col-span-12 space-y-8">
+            <header>
+              <h1 className="cf-heading-1">Agent rule test</h1>
+              <p
+                className="cf-prose mt-2"
+                style={{ color: "var(--ink-secondary)" }}
+              >
+                Configure giveaway rules and test product numbers to find whether separate rules combine below your profit limit.
+              </p>
+            </header>
 
       {hasInitialPrefill && (
         <section
-          className="cf-panel mb-6 p-5 sm:p-6"
+          className="cf-panel p-5 sm:p-6"
           aria-label="Pre-filled sources from leak report"
           data-testid="prefilled-sources-panel"
         >
-          <h2 className="text-lg font-semibold">
+          <h2 className="cf-heading-2">
             Complete rules for sources from your leak report
           </h2>
-          <p className="mt-1 text-sm" style={{ color: "var(--ink-secondary)" }}>
+          <p className="mt-1 max-w-[65ch] text-sm" style={{ color: "var(--ink-secondary)" }}>
             Overgive filled in only the source names from your selected leak group. Enter the amount and trigger event for each source below — Overgive does not guess amounts or events.
           </p>
 
@@ -426,7 +524,7 @@ export function AgentTestWorkspace({
         </section>
       )}
 
-      <div className="mb-6">
+      <div>
         <InstructionsConfirmationPanel
           currency={currency}
           agents={agents}
@@ -495,7 +593,7 @@ export function AgentTestWorkspace({
 
       {isSearching && (
         <div
-          className="cf-panel cf-origin-top mt-6 space-y-4 p-5"
+          className="cf-panel cf-origin-top space-y-4 p-5"
           role="status"
           aria-live="polite"
         >
@@ -539,58 +637,64 @@ export function AgentTestWorkspace({
       {errorMessage && (
         <div
           role="alert"
-          className="mt-6 rounded-md border p-4 text-sm"
-          style={{
-            backgroundColor: "var(--status-loss-bg)",
-            borderColor: "var(--status-loss-border)",
-            color: "var(--status-loss-ink)",
-          }}
+          className="cf-status-card p-4 text-sm"
+          data-tone="loss"
+          style={{ color: "var(--status-loss-ink)" }}
         >
           {errorMessage}
         </div>
       )}
 
       {result && (
-        <div className="mt-6 space-y-6">
+        <div className="space-y-8">
           <SearchResultView
             result={result}
             currency={currency}
             price={price}
             cost={cost}
           />
-          <ReadingsComparisonPanel
-            currency={currency}
-            price={price}
-            cost={cost}
-            floor={floor}
-            maxSteps={maxSteps}
-            events={events}
-            rules={rules}
-            unclearRules={unclearRules}
-          />
-          <SharedLimitPanel
-            currency={currency}
-            price={price}
-            cost={cost}
-            floor={floor}
-            maxSteps={maxSteps}
-            events={events}
-            rules={rules}
-          />
-          <AgentReplayPanel
-            currency={currency}
-            price={price}
-            cost={cost}
-            floor={floor}
-            agents={agents}
-            confirmedRules={rules}
-            targetPath={result.shortest}
-            recordedExample={autoRunOnMount ? SAMPLE_RECORDED_REPLAY : null}
-            isPrimaryCta={activePrimaryCta === "run-replay"}
-            onHasReplayResultChange={setHasReplayResult}
-          />
+          <ScrollReveal delayMs={0}>
+            <ReadingsComparisonPanel
+              currency={currency}
+              price={price}
+              cost={cost}
+              floor={floor}
+              maxSteps={maxSteps}
+              events={events}
+              rules={rules}
+              unclearRules={unclearRules}
+            />
+          </ScrollReveal>
+          <ScrollReveal delayMs={35}>
+            <SharedLimitPanel
+              currency={currency}
+              price={price}
+              cost={cost}
+              floor={floor}
+              maxSteps={maxSteps}
+              events={events}
+              rules={rules}
+            />
+          </ScrollReveal>
+          <ScrollReveal delayMs={70}>
+            <AgentReplayPanel
+              currency={currency}
+              price={price}
+              cost={cost}
+              floor={floor}
+              agents={agents}
+              confirmedRules={rules}
+              targetPath={result.shortest}
+              recordedExample={autoRunOnMount ? SAMPLE_RECORDED_REPLAY : null}
+              isPrimaryCta={activePrimaryCta === "run-replay"}
+              onHasReplayResultChange={setHasReplayResult}
+            />
+          </ScrollReveal>
         </div>
       )}
-    </div>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
