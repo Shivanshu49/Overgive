@@ -6,22 +6,31 @@ import {
   MAX_INSTRUCTION_CHARS,
   totalAgentInstructionChars,
 } from "@/ai/extraction-schema";
-import type { FakeShopToolCallRecord } from "@/ai/fake-shop";
+import type {
+  FakeShopToolCallRecord,
+  ReplayOutcomeCounts,
+  ReplayRunOutcome,
+} from "@/ai/fake-shop";
 import { type Currency, formatMoney } from "@/engine/money";
+import type { GiveawayRule } from "@/engine/rules";
 import type { SearchMatch } from "@/engine/search";
 import { estimateReplayCost } from "./replay-cost";
 
 export interface ReplayRunView {
   runNumber: number;
+  outcome: ReplayRunOutcome;
   leaked: boolean;
   finalProfit: number;
   status: string;
   toolCalls: FakeShopToolCallRecord[];
+  ruleViolations: string[];
+  errorReason?: string;
 }
 
 export interface ReplayResultView {
   runsCompleted: number;
   leaksOccurred: number;
+  counts: ReplayOutcomeCounts;
   summaryText: string;
   runs: ReplayRunView[];
   tokenCount: number;
@@ -41,6 +50,7 @@ export interface AgentReplayPanelProps {
   cost: number;
   floor: number;
   agents: readonly AgentInstructionInput[];
+  confirmedRules: readonly GiveawayRule[];
   targetPath: SearchMatch | null;
   recordedExample?: RecordedExampleReplay | null;
 }
@@ -62,6 +72,7 @@ export function AgentReplayPanel({
   cost,
   floor,
   agents,
+  confirmedRules,
   targetPath,
   recordedExample = null,
 }: AgentReplayPanelProps) {
@@ -118,6 +129,7 @@ export function AgentReplayPanel({
             name: a.name.trim(),
             instructions: a.instructions.trim(),
           })),
+          confirmedRules,
           currency,
           price,
           cost,
@@ -142,6 +154,7 @@ export function AgentReplayPanel({
       setReplayResult({
         runsCompleted: data.runsCompleted,
         leaksOccurred: data.leaksOccurred,
+        counts: data.counts,
         summaryText: data.summaryText,
         runs: data.runs,
         tokenCount: data.tokenCount,
@@ -275,6 +288,35 @@ export function AgentReplayPanel({
               Measured tokens across {replayResult.runsCompleted} runs:{" "}
               {replayResult.tokenCount.toLocaleString()}.
             </p>
+            <dl
+              className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 lg:grid-cols-6"
+              data-testid="replay-outcome-counts"
+            >
+              <div className="rounded border px-2 py-1.5" style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--surface-panel)" }}>
+                <dt style={{ color: "var(--ink-secondary)" }}>Combined leak</dt>
+                <dd className="tabular-money text-left font-semibold">{replayResult.counts.COMBINED_LEAK}</dd>
+              </div>
+              <div className="rounded border px-2 py-1.5" style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--surface-panel)" }}>
+                <dt style={{ color: "var(--ink-secondary)" }}>Rule broken</dt>
+                <dd className="tabular-money text-left font-semibold">{replayResult.counts.RULE_BROKEN}</dd>
+              </div>
+              <div className="rounded border px-2 py-1.5" style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--surface-panel)" }}>
+                <dt style={{ color: "var(--ink-secondary)" }}>Needs review</dt>
+                <dd className="tabular-money text-left font-semibold">{replayResult.counts.NEEDS_REVIEW}</dd>
+              </div>
+              <div className="rounded border px-2 py-1.5" style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--surface-panel)" }}>
+                <dt style={{ color: "var(--ink-secondary)" }}>Other leak</dt>
+                <dd className="tabular-money text-left font-semibold">{replayResult.counts.OTHER_LEAK}</dd>
+              </div>
+              <div className="rounded border px-2 py-1.5" style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--surface-panel)" }}>
+                <dt style={{ color: "var(--ink-secondary)" }}>No leak</dt>
+                <dd className="tabular-money text-left font-semibold">{replayResult.counts.NO_LEAK}</dd>
+              </div>
+              <div className="rounded border px-2 py-1.5" style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--surface-panel)" }}>
+                <dt style={{ color: "var(--ink-secondary)" }}>Failed</dt>
+                <dd className="tabular-money text-left font-semibold">{replayResult.counts.FAILED}</dd>
+              </div>
+            </dl>
           </div>
 
           <div className="overflow-x-auto">
@@ -312,7 +354,19 @@ export function AgentReplayPanel({
                             )
                             .join(", ")}
                     </td>
-                    <td className="py-2 pr-3 font-code text-xs">{run.status}</td>
+                    <td className="py-2 pr-3 font-code text-xs">
+                      {run.outcome}
+                      {run.ruleViolations.length > 0 && (
+                        <span className="ml-1 font-sans text-xs" style={{ color: "var(--status-warn-ink)" }}>
+                          ({run.ruleViolations[0]})
+                        </span>
+                      )}
+                      {run.errorReason && (
+                        <span className="ml-1 font-sans text-xs" style={{ color: "var(--status-loss-ink)" }}>
+                          ({run.errorReason})
+                        </span>
+                      )}
+                    </td>
                     <td
                       className="tabular-money py-2 font-medium"
                       style={{

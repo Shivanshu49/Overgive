@@ -86,7 +86,8 @@ test.describe("Stage 3: Instructions, confirmation, readings and replay", () => 
       .click();
     const liveResult = page.getByTestId("live-replay-result");
     await expect(liveResult).toBeVisible();
-    await expect(liveResult).toContainText("leak occurred in 10 of 10 runs");
+    await expect(liveResult).toContainText("Leak occurred in 10 of 10 runs");
+    await expect(page.getByTestId("replay-outcome-counts")).toContainText("Combined leak");
 
     // Part C: Replace each agent's instructions with strict no-giveaway policy -> 0 of 10 leaks
     await page
@@ -101,6 +102,6 @@ test.describe("Stage 3: Instructions, confirmation, readings and replay", () => 
     await page
       .getByRole("button", { name: "Run live replay (10 runs)" })
       .click();
-    await expect(liveResult).toContainText("leak occurred in 0 of 10 runs");
+    await expect(liveResult).toContainText("Leak occurred in 0 of 10 runs");
   });
 });

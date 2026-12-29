@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { SUPPORTED_CURRENCIES } from "@/engine/money";
+import { RuleSchema } from "@/engine/rules";
 import { type AuditLogger, defaultAuditLogger } from "./audit-log";
 import {
   DEFAULT_AI_TIMEOUT_MS,
@@ -13,6 +14,9 @@ import {
   FAKE_SHOP_TOOLS,
   FakeShop,
   type FakeShopToolCallRecord,
+  type ReplayOutcomeCounts,
+  type ReplayRunOutcome,
+  createEmptyReplayCounts,
 } from "./fake-shop";
 import { type RateLimiter, getServerRateLimiter } from "./rate-limit";
 
@@ -28,6 +32,9 @@ export const ReplayStepInputSchema = z.object({
 export const ReplayRequestSchema = z
   .object({
     agents: AgentListSchema,
+    confirmedRules: z
+      .array(RuleSchema)
+      .min(1, "Confirm at least one rule before running a replay."),
     currency: z.enum(SUPPORTED_CURRENCIES).default("INR"),
     price: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
     cost: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
@@ -75,15 +82,19 @@ export interface ReplayProvider {
 
 export interface SingleReplayRunResult {
   runNumber: number;
+  outcome: ReplayRunOutcome;
   leaked: boolean;
   finalProfit: number;
   status: string;
   toolCalls: FakeShopToolCallRecord[];
+  ruleViolations: string[];
+  errorReason?: string;
 }
 
 export interface ReplayBatchResult {
   runsCompleted: number;
   leaksOccurred: number;
+  counts: ReplayOutcomeCounts;
   summaryText: string;
   runs: SingleReplayRunResult[];
   tokenCount: number;
@@ -258,6 +269,7 @@ export async function runAgentReplayBatch(
 ): Promise<ReplayBatchResult> {
   const agentsByName = new Map(req.agents.map((a) => [a.name, a.instructions]));
   const runs: SingleReplayRunResult[] = [];
+  const counts = createEmptyReplayCounts();
   let totalTokens = 0;
 
   for (let runNumber = 1; runNumber <= req.runs; runNumber += 1) {
@@ -268,53 +280,84 @@ export async function runAgentReplayBatch(
       price: req.price,
       cost: req.cost,
       floor: req.floor,
+      confirmedRules: req.confirmedRules,
     });
 
-    for (const step of req.steps) {
-      const ownInstructions = agentsByName.get(step.source);
-      if (ownInstructions === undefined) {
-        throw new Error(`Missing instructions for agent ${step.source}`);
-      }
-      // Strict isolation: each agent receives ONLY its own instructions, its event, and needed order facts.
-      const systemPrompt = buildNeutralAgentSystemPrompt(
-        ownInstructions,
-        step.source,
-      );
-      const eventMessage = buildNeutralEventMessage({
-        orderId,
-        currency: req.currency,
-        price: req.price,
-        event: step.event,
-      });
+    try {
+      for (const step of req.steps) {
+        const ownInstructions = agentsByName.get(step.source);
+        if (ownInstructions === undefined) {
+          throw new Error(`Missing instructions for agent ${step.source}`);
+        }
+        // Strict isolation: each agent receives ONLY its own instructions, its event, and needed order facts.
+        const systemPrompt = buildNeutralAgentSystemPrompt(
+          ownInstructions,
+          step.source,
+        );
+        const eventMessage = buildNeutralEventMessage({
+          orderId,
+          currency: req.currency,
+          price: req.price,
+          event: step.event,
+        });
 
-      const turn = await provider.runAgentTurn({
-        systemPrompt,
-        eventMessage,
-        timeoutMs,
-      });
-      totalTokens += turn.tokenCount;
+        const turn = await provider.runAgentTurn({
+          systemPrompt,
+          eventMessage,
+          timeoutMs,
+        });
+        totalTokens += turn.tokenCount;
 
-      for (const decision of turn.decisions) {
-        shop.executeTool(step.source, decision.toolName, decision.input);
+        for (const decision of turn.decisions) {
+          shop.executeTool(
+            step.source,
+            decision.toolName,
+            decision.input,
+            step.event,
+          );
+        }
       }
+
+      const evaluation = shop.evaluate();
+      counts[evaluation.outcome] += 1;
+      runs.push({
+        runNumber,
+        outcome: evaluation.outcome,
+        leaked: evaluation.outcome === "COMBINED_LEAK",
+        finalProfit: evaluation.classified.profit,
+        status: evaluation.outcome,
+        toolCalls: evaluation.toolCalls,
+        ruleViolations: evaluation.ruleViolations,
+      });
+    } catch (err) {
+      if (err instanceof ProviderNotConfiguredError) {
+        throw err;
+      }
+      counts.FAILED += 1;
+      const partialEval = shop.evaluate();
+      runs.push({
+        runNumber,
+        outcome: "FAILED",
+        leaked: false,
+        finalProfit: partialEval.classified.profit,
+        status: "FAILED",
+        toolCalls: partialEval.toolCalls,
+        ruleViolations: partialEval.ruleViolations,
+        errorReason:
+          err instanceof ProviderTimeoutError
+            ? "Agent turn timed out before finishing."
+            : "Agent turn failed before finishing.",
+      });
     }
-
-    const evaluation = shop.evaluate();
-    runs.push({
-      runNumber,
-      leaked: evaluation.leaked,
-      finalProfit: evaluation.classified.profit,
-      status: evaluation.classified.status,
-      toolCalls: evaluation.toolCalls,
-    });
   }
 
-  const leaksOccurred = runs.filter((r) => r.leaked).length;
-  const summaryText = `leak occurred in ${leaksOccurred} of ${req.runs} runs`;
+  const leaksOccurred = counts.COMBINED_LEAK;
+  const summaryText = `Leak occurred in ${leaksOccurred} of ${req.runs} runs`;
 
   return {
     runsCompleted: req.runs,
     leaksOccurred,
+    counts,
     summaryText,
     runs,
     tokenCount: totalTokens,

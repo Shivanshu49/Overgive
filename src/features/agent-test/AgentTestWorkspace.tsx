@@ -495,6 +495,7 @@ export function AgentTestWorkspace({
             cost={cost}
             floor={floor}
             agents={agents}
+            confirmedRules={rules}
             targetPath={result.shortest}
             recordedExample={autoRunOnMount ? SAMPLE_RECORDED_REPLAY : null}
           />

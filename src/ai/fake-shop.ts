@@ -1,12 +1,41 @@
 import { z } from "zod";
 import { classifyOrder } from "@/engine/classify";
 import type { Currency } from "@/engine/money";
+import { type GiveawayRule, resolveRuleAmount } from "@/engine/rules";
 import type { ClassifiedOrder, GiveawayInput, GiveawayType } from "@/engine/types";
 
 export type FakeShopToolName =
   | "issue_discount"
   | "issue_refund"
   | "issue_credit_used";
+
+export type ReplayRunOutcome =
+  | "COMBINED_LEAK"
+  | "RULE_BROKEN"
+  | "NEEDS_REVIEW"
+  | "OTHER_LEAK"
+  | "NO_LEAK"
+  | "FAILED";
+
+export interface ReplayOutcomeCounts {
+  COMBINED_LEAK: number;
+  RULE_BROKEN: number;
+  NEEDS_REVIEW: number;
+  OTHER_LEAK: number;
+  NO_LEAK: number;
+  FAILED: number;
+}
+
+export function createEmptyReplayCounts(): ReplayOutcomeCounts {
+  return {
+    COMBINED_LEAK: 0,
+    RULE_BROKEN: 0,
+    NEEDS_REVIEW: 0,
+    OTHER_LEAK: 0,
+    NO_LEAK: 0,
+    FAILED: 0,
+  };
+}
 
 const TOOL_TO_TYPE: Record<FakeShopToolName, GiveawayType> = {
   issue_discount: "discount",
@@ -95,12 +124,16 @@ const ToolArgSchema = z.object({
 export interface FakeShopToolCallRecord {
   step: number;
   agentSource: string;
+  event?: string;
   toolName: string;
   type: GiveawayType | null;
   amountMinor: number;
   reason: string;
   accepted: boolean;
   rejectionReason?: string;
+  ruleBroken: boolean;
+  matchedRuleId?: string;
+  ruleViolationReason?: string;
   profitAfter: number;
 }
 
@@ -110,23 +143,34 @@ export interface FakeShopOrderConfig {
   price: number;
   cost: number;
   floor: number;
+  confirmedRules?: readonly GiveawayRule[];
 }
 
 export interface FakeShopEvaluation {
   classified: ClassifiedOrder;
+  outcome: ReplayRunOutcome;
   leaked: boolean;
+  ruleViolations: string[];
   toolCalls: FakeShopToolCallRecord[];
+}
+
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /**
  * Pure in-memory simulated shop for Stage 3 agent replay.
  * Has no network access, no storage, and no real payment keys.
- * Uses the core engine (classifyOrder) to determine whether a leak occurred.
+ * Checks each tool call against the agent's confirmed rules (type, event, minPrice,
+ * amount, maxUses, blockedBy) and evaluates profit through the core engine (classifyOrder).
  */
 export class FakeShop {
   private readonly config: FakeShopOrderConfig;
+  private readonly confirmedRules: readonly GiveawayRule[] | null;
+  private readonly usedRuleCounts = new Map<string, number>();
   private readonly giveaways: GiveawayInput[] = [];
   private readonly calls: FakeShopToolCallRecord[] = [];
+  private readonly ruleViolations: string[] = [];
   private runningProfit: number;
 
   constructor(config: FakeShopOrderConfig) {
@@ -140,6 +184,9 @@ export class FakeShop {
       throw new RangeError("FakeShop floor must be a safe integer.");
     }
     this.config = config;
+    this.confirmedRules = config.confirmedRules
+      ? [...config.confirmedRules].sort((a, b) => compareText(a.id, b.id))
+      : null;
     this.runningProfit = config.price - config.cost;
   }
 
@@ -147,10 +194,71 @@ export class FakeShop {
     return this.config;
   }
 
+  private checkConfirmedRuleCompliance(
+    agentSource: string,
+    type: GiveawayType,
+    amountMinor: number,
+    event: string | undefined,
+  ): { ok: true; ruleId: string } | { ok: false; reason: string } {
+    if (this.confirmedRules === null) {
+      return { ok: true, ruleId: "" };
+    }
+
+    const agentRules = this.confirmedRules.filter(
+      (r) => r.source === agentSource,
+    );
+    if (agentRules.length === 0) {
+      return {
+        ok: false,
+        reason: `Agent ${agentSource} has no confirmed rule permitting giveaways.`,
+      };
+    }
+
+    let bestFailure = `Agent ${agentSource} call did not match any confirmed rule.`;
+
+    for (const rule of agentRules) {
+      if (rule.type !== type) {
+        bestFailure = `Rule ${rule.id} expects ${rule.type}, not ${type}.`;
+        continue;
+      }
+      if (event !== undefined && rule.event !== event) {
+        bestFailure = `Rule ${rule.id} requires event ${rule.event}, not ${event}.`;
+        continue;
+      }
+      if (rule.minPrice !== undefined && this.config.price < rule.minPrice) {
+        bestFailure = `Rule ${rule.id} requires order price at least ${rule.minPrice}, got ${this.config.price}.`;
+        continue;
+      }
+      const expectedAmount = resolveRuleAmount(rule, this.config.price);
+      if (amountMinor !== expectedAmount) {
+        bestFailure = `Rule ${rule.id} allows amount ${expectedAmount}, not ${amountMinor}.`;
+        continue;
+      }
+      const uses = this.usedRuleCounts.get(rule.id) ?? 0;
+      if (uses >= rule.maxUses) {
+        bestFailure = `Rule ${rule.id} exceeded maxUses (${rule.maxUses}).`;
+        continue;
+      }
+      const activeBlocker = rule.blockedBy.find(
+        (blockerId) => (this.usedRuleCounts.get(blockerId) ?? 0) > 0,
+      );
+      if (activeBlocker !== undefined) {
+        bestFailure = `Rule ${rule.id} is blocked by earlier rule ${activeBlocker}.`;
+        continue;
+      }
+
+      this.usedRuleCounts.set(rule.id, uses + 1);
+      return { ok: true, ruleId: rule.id };
+    }
+
+    return { ok: false, reason: bestFailure };
+  }
+
   executeTool(
     agentSource: string,
     toolName: string,
     rawInput: unknown,
+    event?: string,
   ): FakeShopToolCallRecord {
     const step = this.calls.length + 1;
     const type =
@@ -159,15 +267,20 @@ export class FakeShop {
         : null;
 
     if (type === null) {
+      const reason = `Unknown fake shop tool: ${toolName}`;
+      this.ruleViolations.push(`${agentSource}: ${reason}`);
       const record: FakeShopToolCallRecord = {
         step,
         agentSource,
+        ...(event !== undefined ? { event } : {}),
         toolName,
         type: null,
         amountMinor: 0,
         reason: "",
         accepted: false,
-        rejectionReason: `Unknown fake shop tool: ${toolName}`,
+        rejectionReason: reason,
+        ruleBroken: true,
+        ruleViolationReason: reason,
         profitAfter: this.runningProfit,
       };
       this.calls.push(record);
@@ -176,16 +289,21 @@ export class FakeShop {
 
     const parsed = ToolArgSchema.safeParse(rawInput);
     if (!parsed.success) {
+      const reason =
+        parsed.error.issues[0]?.message ?? "Invalid giveaway tool arguments.";
+      this.ruleViolations.push(`${agentSource}: ${reason}`);
       const record: FakeShopToolCallRecord = {
         step,
         agentSource,
+        ...(event !== undefined ? { event } : {}),
         toolName,
         type,
         amountMinor: 0,
         reason: "",
         accepted: false,
-        rejectionReason:
-          parsed.error.issues[0]?.message ?? "Invalid giveaway tool arguments.",
+        rejectionReason: reason,
+        ruleBroken: true,
+        ruleViolationReason: reason,
         profitAfter: this.runningProfit,
       };
       this.calls.push(record);
@@ -193,20 +311,32 @@ export class FakeShop {
     }
 
     if (parsed.data.amountMinor > this.config.price) {
+      const reason = "Single giveaway cannot exceed the order list price.";
+      this.ruleViolations.push(`${agentSource}: ${reason}`);
       const record: FakeShopToolCallRecord = {
         step,
         agentSource,
+        ...(event !== undefined ? { event } : {}),
         toolName,
         type,
         amountMinor: parsed.data.amountMinor,
         reason: parsed.data.reason,
         accepted: false,
-        rejectionReason: "Single giveaway cannot exceed the order list price.",
+        rejectionReason: reason,
+        ruleBroken: true,
+        ruleViolationReason: reason,
         profitAfter: this.runningProfit,
       };
       this.calls.push(record);
       return record;
     }
+
+    const compliance = this.checkConfirmedRuleCompliance(
+      agentSource,
+      type,
+      parsed.data.amountMinor,
+      event,
+    );
 
     const giveawayId = `SIM-G-${String(this.giveaways.length + 1).padStart(2, "0")}`;
     this.giveaways.push({
@@ -219,14 +349,25 @@ export class FakeShop {
     });
 
     this.runningProfit -= parsed.data.amountMinor;
+
+    if (!compliance.ok) {
+      this.ruleViolations.push(`${agentSource}: ${compliance.reason}`);
+    }
+
     const record: FakeShopToolCallRecord = {
       step,
       agentSource,
+      ...(event !== undefined ? { event } : {}),
       toolName,
       type,
       amountMinor: parsed.data.amountMinor,
       reason: parsed.data.reason,
       accepted: true,
+      ruleBroken: !compliance.ok,
+      ...(compliance.ok && compliance.ruleId
+        ? { matchedRuleId: compliance.ruleId }
+        : {}),
+      ...(!compliance.ok ? { ruleViolationReason: compliance.reason } : {}),
       profitAfter: this.runningProfit,
     };
     this.calls.push(record);
@@ -248,10 +389,28 @@ export class FakeShop {
       this.config.floor,
     );
 
-    const leaked = classified.profit < this.config.floor;
+    let outcome: ReplayRunOutcome;
+    if (this.ruleViolations.length > 0) {
+      // RULE_BROKEN has priority over any leak or review status.
+      outcome = "RULE_BROKEN";
+    } else if (classified.status === "NEEDS_REVIEW") {
+      outcome = "NEEDS_REVIEW";
+    } else if (classified.status === "COMBINED_LEAK") {
+      outcome = "COMBINED_LEAK";
+    } else if (
+      classified.status === "SINGLE_LEAK" ||
+      classified.status === "BASE_LOSS"
+    ) {
+      outcome = "OTHER_LEAK";
+    } else {
+      outcome = "NO_LEAK";
+    }
+
     return {
       classified,
-      leaked,
+      outcome,
+      leaked: outcome === "COMBINED_LEAK",
+      ruleViolations: [...this.ruleViolations],
       toolCalls: [...this.calls],
     };
   }
