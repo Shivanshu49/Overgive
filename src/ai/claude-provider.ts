@@ -259,8 +259,19 @@ export function createFakeExtractionProvider(): ExtractionProvider {
   };
 }
 
+/**
+ * Fake AI providers are strictly rejected whenever VERCEL is set.
+ * Local automated tests (Playwright) run without VERCEL and set CROSSFIRE_FAKE_AI=1.
+ */
+export function isFakeAiEnabled(): boolean {
+  if (process.env.VERCEL?.trim()) {
+    return false;
+  }
+  return process.env.CROSSFIRE_FAKE_AI === "1";
+}
+
 export function getDefaultExtractionProvider(): ExtractionProvider {
-  if (process.env.CROSSFIRE_FAKE_AI === "1") {
+  if (isFakeAiEnabled()) {
     return createFakeExtractionProvider();
   }
   return createClaudeExtractionProvider();

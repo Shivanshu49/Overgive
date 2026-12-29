@@ -1,5 +1,6 @@
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
+import { isFakeAiEnabled } from "./claude-provider";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -141,10 +142,11 @@ export function getServerRateLimiter(): RateLimiter {
     return cachedUpstashLimiter;
   }
 
-  // Allow explicit fake-AI test mode or non-production local dev with in-memory counters
+  // Allow explicit local fake-AI test mode or non-production local dev with in-memory counters.
+  // Never allow in-memory counters or fake AI whenever VERCEL is set.
   if (
-    process.env.CROSSFIRE_FAKE_AI === "1" ||
-    process.env.NODE_ENV !== "production"
+    !process.env.VERCEL?.trim() &&
+    (isFakeAiEnabled() || process.env.NODE_ENV !== "production")
   ) {
     if (!cachedDevMemoryLimiter) {
       cachedDevMemoryLimiter = createMemoryRateLimiter({

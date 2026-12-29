@@ -8,6 +8,7 @@ import {
   DEFAULT_AI_TIMEOUT_MS,
   ProviderNotConfiguredError,
   ProviderTimeoutError,
+  isFakeAiEnabled,
 } from "./claude-provider";
 import { AgentListSchema } from "./extraction-schema";
 import {
@@ -261,7 +262,7 @@ export function createFakeReplayProvider(): ReplayProvider {
 }
 
 export function getDefaultReplayProvider(): ReplayProvider {
-  if (process.env.CROSSFIRE_FAKE_AI === "1") {
+  if (isFakeAiEnabled()) {
     return createFakeReplayProvider();
   }
   return createClaudeReplayProvider();
