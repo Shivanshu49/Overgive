@@ -1,15 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   type AgentInstructionInput,
   MAX_INSTRUCTION_CHARS,
   totalAgentInstructionChars,
 } from "@/ai/extraction-schema";
-import type {
-  FakeShopToolCallRecord,
-  ReplayOutcomeCounts,
-  ReplayRunOutcome,
+import {
+  type FakeShopToolCallRecord,
+  type ReplayOutcomeCounts,
+  type ReplayRunOutcome,
+  summarizeReplayRuns,
 } from "@/ai/fake-shop";
 import type { ReplayResultSource } from "@/ai/replay";
 import { type Currency, formatMoney } from "@/engine/money";
@@ -31,6 +32,8 @@ export interface ReplayRunView {
 export interface ReplayResultView {
   resultSource: ReplayResultSource;
   runsCompleted: number;
+  runsRequested: number;
+  canceled: boolean;
   leaksOccurred: number;
   counts: ReplayOutcomeCounts;
   summaryText: string;
@@ -57,9 +60,12 @@ export interface AgentReplayPanelProps {
   recordedExample?: RecordedExampleReplay | null;
 }
 
-interface ReplayApiSuccess extends ReplayResultView {
+interface SingleReplayApiSuccess {
   ok: true;
   requestId: string;
+  resultSource: ReplayResultSource;
+  run: ReplayRunView;
+  tokenCount: number;
 }
 
 interface ReplayApiFailure {
@@ -80,9 +86,20 @@ export function AgentReplayPanel({
 }: AgentReplayPanelProps) {
   const [runsCount, setRunsCount] = useState(10);
   const [isReplaying, setIsReplaying] = useState(false);
-  const [replayResult, setReplayResult] = useState<ReplayResultView | null>(null);
+  const [activeRunIndex, setActiveRunIndex] = useState(0);
+  const [replayResult, setReplayResult] = useState<ReplayResultView | null>(
+    null,
+  );
   const [replayError, setReplayError] = useState<string | null>(null);
   const [showRecorded, setShowRecorded] = useState(Boolean(recordedExample));
+
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const validAgents = useMemo(
     () =>
@@ -103,8 +120,13 @@ export function AgentReplayPanel({
     [totalChars, targetPath?.steps.length, runsCount],
   );
 
-  const canRunLive = useMemo(() => {
-    if (!targetPath || targetPath.steps.length === 0 || validAgents.length === 0) {
+  const canRunReplay = useMemo(() => {
+    if (
+      !targetPath ||
+      targetPath.steps.length === 0 ||
+      validAgents.length === 0 ||
+      confirmedRules.length === 0
+    ) {
       return false;
     }
     if (totalChars > MAX_INSTRUCTION_CHARS) {
@@ -112,61 +134,166 @@ export function AgentReplayPanel({
     }
     const agentNames = new Set(validAgents.map((a) => a.name.trim()));
     return targetPath.steps.every((step) => agentNames.has(step.source));
-  }, [targetPath, validAgents, totalChars]);
+  }, [targetPath, validAgents, confirmedRules, totalChars]);
 
-  const handleRunLiveReplay = async () => {
-    if (!canRunLive || !targetPath) {
+  const handleCancelReplay = () => {
+    abortRef.current?.abort();
+  };
+
+  const handleRunReplay = async () => {
+    if (!canRunReplay || !targetPath) {
       return;
     }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setIsReplaying(true);
+    setActiveRunIndex(1);
     setReplayError(null);
     setReplayResult(null);
 
-    try {
-      const response = await fetch("/api/replay-agents", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          agents: validAgents.map((a) => ({
-            name: a.name.trim(),
-            instructions: a.instructions.trim(),
-          })),
-          confirmedRules,
-          currency,
-          price,
-          cost,
-          floor,
-          runs: runsCount,
-          steps: targetPath.steps.map((s) => ({
-            ruleId: s.ruleId,
-            source: s.source,
-            event: s.event,
-          })),
-        }),
-      });
-      const data = (await response.json()) as ReplayApiSuccess | ReplayApiFailure;
-      if (!response.ok || !data.ok) {
-        setReplayError(
-          !data.ok && data.error
-            ? data.error
-            : "Agent replay did not finish. Try again or inspect the example run.",
-        );
+    const collectedRuns: ReplayRunView[] = [];
+    let totalTokens = 0;
+    let resolvedSource: ReplayResultSource = "fake";
+    let wasCanceled = false;
+
+    const payloadBase = {
+      agents: validAgents.map((a) => ({
+        name: a.name.trim(),
+        instructions: a.instructions.trim(),
+      })),
+      confirmedRules,
+      currency,
+      price,
+      cost,
+      floor,
+      steps: targetPath.steps.map((s) => ({
+        ruleId: s.ruleId,
+        source: s.source,
+        event: s.event,
+      })),
+    };
+
+    const syncPartial = (canceledFlag: boolean) => {
+      if (collectedRuns.length === 0) {
         return;
       }
+      const summary = summarizeReplayRuns(collectedRuns);
       setReplayResult({
-        resultSource: data.resultSource,
-        runsCompleted: data.runsCompleted,
-        leaksOccurred: data.leaksOccurred,
-        counts: data.counts,
-        summaryText: data.summaryText,
-        runs: data.runs,
-        tokenCount: data.tokenCount,
+        resultSource: resolvedSource,
+        runsCompleted: summary.runsCompleted,
+        runsRequested: runsCount,
+        canceled: canceledFlag,
+        leaksOccurred: summary.leaksOccurred,
+        counts: summary.counts,
+        summaryText: summary.summaryText,
+        runs: [...collectedRuns],
+        tokenCount: totalTokens,
       });
-    } catch {
-      setReplayError(
-        "Network error while contacting the replay route. Check your connection and try again.",
-      );
+    };
+
+    try {
+      for (let runNumber = 1; runNumber <= runsCount; runNumber += 1) {
+        if (controller.signal.aborted) {
+          wasCanceled = true;
+          break;
+        }
+        setActiveRunIndex(runNumber);
+
+        let response: Response;
+        try {
+          response = await fetch("/api/replay-agents", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              ...payloadBase,
+              runNumber,
+            }),
+          });
+        } catch (err) {
+          if (
+            controller.signal.aborted ||
+            (err instanceof DOMException && err.name === "AbortError")
+          ) {
+            wasCanceled = true;
+            break;
+          }
+          collectedRuns.push({
+            runNumber,
+            outcome: "FAILED",
+            leaked: false,
+            finalProfit: price - cost,
+            status: "FAILED",
+            toolCalls: [],
+            ruleViolations: [],
+            errorReason: "Network error while contacting the replay route.",
+          });
+          syncPartial(false);
+          continue;
+        }
+
+        let data: SingleReplayApiSuccess | ReplayApiFailure;
+        try {
+          data = (await response.json()) as
+            | SingleReplayApiSuccess
+            | ReplayApiFailure;
+        } catch {
+          collectedRuns.push({
+            runNumber,
+            outcome: "FAILED",
+            leaked: false,
+            finalProfit: price - cost,
+            status: "FAILED",
+            toolCalls: [],
+            ruleViolations: [],
+            errorReason: "Server returned an unreadable response.",
+          });
+          syncPartial(false);
+          continue;
+        }
+
+        if (response.status === 503 || response.status === 429) {
+          setReplayError(
+            !data.ok && data.error
+              ? data.error
+              : "Agent replay did not finish. Try again or inspect the example run.",
+          );
+          break;
+        }
+
+        if (!response.ok || !data.ok) {
+          collectedRuns.push({
+            runNumber,
+            outcome: "FAILED",
+            leaked: false,
+            finalProfit: price - cost,
+            status: "FAILED",
+            toolCalls: [],
+            ruleViolations: [],
+            errorReason:
+              !data.ok && data.error
+                ? data.error
+                : "Replay run failed before finishing.",
+          });
+          syncPartial(false);
+          continue;
+        }
+
+        resolvedSource = data.resultSource;
+        totalTokens += data.tokenCount;
+        collectedRuns.push(data.run);
+        syncPartial(false);
+      }
     } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
+      if (wasCanceled) {
+        syncPartial(true);
+      }
       setIsReplaying(false);
     }
   };
@@ -185,11 +312,11 @@ export function AgentReplayPanel({
       </div>
 
       <p className="mt-1 text-sm" style={{ color: "var(--ink-secondary)" }}>
-        Replay gives each agent its original instructions and creates neutral events from the loss path without telling agents to cause a loss.
+        Replay gives each agent only its own instructions and creates neutral events from the loss path without telling agents to cause a loss. Runs start one by one and each run counts toward server rate limits.
       </p>
 
       <div className="cf-subtle mt-4 p-4 text-sm">
-        <p className="font-medium">Before running a live replay</p>
+        <p className="font-medium">Before running agent replay</p>
         <p className="mt-1" style={{ color: "var(--ink-secondary)" }}>
           Agent rule text, invented replay events and fake shop results are sent to our server and the Claude API. Never include real customer data.
         </p>
@@ -208,6 +335,7 @@ export function AgentReplayPanel({
               aria-label="Replay run count"
               className="cf-select w-24"
               value={runsCount}
+              disabled={isReplaying}
               onChange={(e) => setRunsCount(Number(e.target.value))}
             >
               {[1, 3, 5, 10].map((n) => (
@@ -221,13 +349,23 @@ export function AgentReplayPanel({
           <button
             type="button"
             className="cf-btn cf-btn-primary"
-            disabled={!canRunLive || isReplaying}
-            onClick={handleRunLiveReplay}
+            disabled={!canRunReplay || isReplaying}
+            onClick={handleRunReplay}
           >
             {isReplaying
-              ? `Running ${runsCount} replay runs...`
-              : `Run live replay (${runsCount} runs)`}
+              ? `Running replay ${activeRunIndex} of ${runsCount}...`
+              : `Run replay (${runsCount} ${runsCount === 1 ? "run" : "runs"})`}
           </button>
+
+          {isReplaying && (
+            <button
+              type="button"
+              className="cf-btn cf-btn-danger"
+              onClick={handleCancelReplay}
+            >
+              Cancel replay
+            </button>
+          )}
 
           {recordedExample && (
             <button
@@ -240,9 +378,22 @@ export function AgentReplayPanel({
           )}
         </div>
 
-        {!canRunLive && (
+        {isReplaying && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="mt-3 text-xs font-medium"
+            style={{ color: "var(--ink-secondary)" }}
+            data-testid="replay-progress"
+          >
+            Running replay {activeRunIndex} of {runsCount} (
+            {replayResult?.runsCompleted ?? 0} completed so far)...
+          </p>
+        )}
+
+        {!canRunReplay && (
           <p className="mt-2 text-xs" style={{ color: "var(--ink-muted)" }}>
-            Paste agent instructions above and find a loss path first to run a live replay.
+            Enter separate instructions for every agent in the loss path and confirm rules first to run replay.
           </p>
         )}
       </div>
@@ -306,36 +457,88 @@ export function AgentReplayPanel({
               </span>
             </div>
             <p className="mt-1 text-xs" style={{ color: "var(--ink-secondary)" }}>
-              Measured tokens across {replayResult.runsCompleted} runs:{" "}
+              {replayResult.canceled
+                ? `Canceled after ${replayResult.runsCompleted} of ${replayResult.runsRequested} requested runs (partial results kept). `
+                : ""}
+              Measured tokens across {replayResult.runsCompleted}{" "}
+              {replayResult.runsCompleted === 1 ? "run" : "runs"}:{" "}
               {replayResult.tokenCount.toLocaleString()}.
             </p>
             <dl
               className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 lg:grid-cols-6"
               data-testid="replay-outcome-counts"
             >
-              <div className="rounded border px-2 py-1.5" style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--surface-panel)" }}>
+              <div
+                className="rounded border px-2 py-1.5"
+                style={{
+                  borderColor: "var(--border-subtle)",
+                  backgroundColor: "var(--surface-panel)",
+                }}
+              >
                 <dt style={{ color: "var(--ink-secondary)" }}>Combined leak</dt>
-                <dd className="tabular-money text-left font-semibold">{replayResult.counts.COMBINED_LEAK}</dd>
+                <dd className="tabular-money text-left font-semibold">
+                  {replayResult.counts.COMBINED_LEAK}
+                </dd>
               </div>
-              <div className="rounded border px-2 py-1.5" style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--surface-panel)" }}>
+              <div
+                className="rounded border px-2 py-1.5"
+                style={{
+                  borderColor: "var(--border-subtle)",
+                  backgroundColor: "var(--surface-panel)",
+                }}
+              >
                 <dt style={{ color: "var(--ink-secondary)" }}>Rule broken</dt>
-                <dd className="tabular-money text-left font-semibold">{replayResult.counts.RULE_BROKEN}</dd>
+                <dd className="tabular-money text-left font-semibold">
+                  {replayResult.counts.RULE_BROKEN}
+                </dd>
               </div>
-              <div className="rounded border px-2 py-1.5" style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--surface-panel)" }}>
+              <div
+                className="rounded border px-2 py-1.5"
+                style={{
+                  borderColor: "var(--border-subtle)",
+                  backgroundColor: "var(--surface-panel)",
+                }}
+              >
                 <dt style={{ color: "var(--ink-secondary)" }}>Needs review</dt>
-                <dd className="tabular-money text-left font-semibold">{replayResult.counts.NEEDS_REVIEW}</dd>
+                <dd className="tabular-money text-left font-semibold">
+                  {replayResult.counts.NEEDS_REVIEW}
+                </dd>
               </div>
-              <div className="rounded border px-2 py-1.5" style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--surface-panel)" }}>
+              <div
+                className="rounded border px-2 py-1.5"
+                style={{
+                  borderColor: "var(--border-subtle)",
+                  backgroundColor: "var(--surface-panel)",
+                }}
+              >
                 <dt style={{ color: "var(--ink-secondary)" }}>Other leak</dt>
-                <dd className="tabular-money text-left font-semibold">{replayResult.counts.OTHER_LEAK}</dd>
+                <dd className="tabular-money text-left font-semibold">
+                  {replayResult.counts.OTHER_LEAK}
+                </dd>
               </div>
-              <div className="rounded border px-2 py-1.5" style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--surface-panel)" }}>
+              <div
+                className="rounded border px-2 py-1.5"
+                style={{
+                  borderColor: "var(--border-subtle)",
+                  backgroundColor: "var(--surface-panel)",
+                }}
+              >
                 <dt style={{ color: "var(--ink-secondary)" }}>No leak</dt>
-                <dd className="tabular-money text-left font-semibold">{replayResult.counts.NO_LEAK}</dd>
+                <dd className="tabular-money text-left font-semibold">
+                  {replayResult.counts.NO_LEAK}
+                </dd>
               </div>
-              <div className="rounded border px-2 py-1.5" style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--surface-panel)" }}>
+              <div
+                className="rounded border px-2 py-1.5"
+                style={{
+                  borderColor: "var(--border-subtle)",
+                  backgroundColor: "var(--surface-panel)",
+                }}
+              >
                 <dt style={{ color: "var(--ink-secondary)" }}>Failed</dt>
-                <dd className="tabular-money text-left font-semibold">{replayResult.counts.FAILED}</dd>
+                <dd className="tabular-money text-left font-semibold">
+                  {replayResult.counts.FAILED}
+                </dd>
               </div>
             </dl>
           </div>
@@ -351,7 +554,7 @@ export function AgentReplayPanel({
                 >
                   <th className="py-2 pr-3 font-medium">Run</th>
                   <th className="py-2 pr-3 font-medium">Tool calls accepted</th>
-                  <th className="py-2 pr-3 font-medium">Engine status</th>
+                  <th className="py-2 pr-3 font-medium">Outcome</th>
                   <th className="py-2 text-right font-medium">Final profit</th>
                 </tr>
               </thead>
@@ -378,12 +581,18 @@ export function AgentReplayPanel({
                     <td className="py-2 pr-3 font-code text-xs">
                       {run.outcome}
                       {run.ruleViolations.length > 0 && (
-                        <span className="ml-1 font-sans text-xs" style={{ color: "var(--status-warn-ink)" }}>
+                        <span
+                          className="ml-1 font-sans text-xs"
+                          style={{ color: "var(--status-warn-ink)" }}
+                        >
                           ({run.ruleViolations[0]})
                         </span>
                       )}
                       {run.errorReason && (
-                        <span className="ml-1 font-sans text-xs" style={{ color: "var(--status-loss-ink)" }}>
+                        <span
+                          className="ml-1 font-sans text-xs"
+                          style={{ color: "var(--status-loss-ink)" }}
+                        >
                           ({run.errorReason})
                         </span>
                       )}
@@ -455,9 +664,15 @@ export function AgentReplayPanel({
                     key={call.step}
                     style={{ borderBottom: "1px solid var(--border-subtle)" }}
                   >
-                    <td className="tabular-money py-2 pr-3 text-left">{call.step}</td>
-                    <td className="py-2 pr-3 font-code text-xs">{call.agentSource}</td>
-                    <td className="py-2 pr-3 font-code text-xs">{call.toolName}</td>
+                    <td className="tabular-money py-2 pr-3 text-left">
+                      {call.step}
+                    </td>
+                    <td className="py-2 pr-3 font-code text-xs">
+                      {call.agentSource}
+                    </td>
+                    <td className="py-2 pr-3 font-code text-xs">
+                      {call.toolName}
+                    </td>
                     <td className="py-2 pr-3">{call.reason}</td>
                     <td className="tabular-money py-2 pr-3">
                       -{formatMoney(call.amountMinor, currency)}

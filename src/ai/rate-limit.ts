@@ -168,13 +168,15 @@ export function getServerRateLimiter(): RateLimiter {
   };
 }
 
+/**
+ * On Vercel, reads ONLY `x-real-ip` — the client IP header calculated and overwritten
+ * by Vercel Proxy (`@vercel/functions` `IP_HEADER_NAME`) that callers cannot change.
+ * Never trusts `cf-connecting-ip` or spoofable `x-forwarded-for`.
+ */
 export function extractClientIp(headers: Headers): string {
-  const forwarded = headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) {
-      return first;
-    }
+  const realIp = headers.get("x-real-ip")?.trim();
+  if (process.env.VERCEL?.trim()) {
+    return realIp || "unknown";
   }
-  return headers.get("x-real-ip")?.trim() || "127.0.0.1";
+  return realIp || "127.0.0.1";
 }

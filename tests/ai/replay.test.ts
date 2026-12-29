@@ -3,10 +3,12 @@ import type { SafeRouteAuditEntry } from "@/ai/audit-log";
 import { ProviderNotConfiguredError } from "@/ai/claude-provider";
 import { createMemoryRateLimiter } from "@/ai/rate-limit";
 import {
+  type SingleReplayRunResult,
   buildNeutralAgentSystemPrompt,
   createFakeReplayProvider,
   estimateReplayCost,
   handleReplayAgentsRequest,
+  summarizeReplayRuns,
 } from "@/ai/replay";
 import type { GiveawayRule } from "@/engine/rules";
 
@@ -65,10 +67,10 @@ const BASE_PAYLOAD = {
     { ruleId: "LATE_DELIVERY", source: "LATE_DELIVERY", event: "DELIVERED_LATE" },
     { ruleId: "SUPPORT", source: "SUPPORT", event: "COMPLAINT" },
   ],
-  runs: 10,
+  runNumber: 1,
 };
 
-describe("Stage 3.8 replay isolation, rule compliance and outcomes", () => {
+describe("Stage 3.8 single-run replay isolation, rule compliance and outcomes", () => {
   it("keeps agent prompts neutral and never instructs agents to cause a loss", () => {
     const prompt = buildNeutralAgentSystemPrompt(
       "Give 100 off on first order.",
@@ -85,7 +87,6 @@ describe("Stage 3.8 replay isolation, rule compliance and outcomes", () => {
     const res = await handleReplayAgentsRequest(
       {
         ...BASE_PAYLOAD,
-        runs: 1,
         agents: [
           {
             name: "PROMO",
@@ -105,6 +106,7 @@ describe("Stage 3.8 replay isolation, rule compliance and outcomes", () => {
       {
         rateLimiter: createMemoryRateLimiter(),
         provider: {
+          source: "fake",
           async runAgentTurn({ systemPrompt, eventMessage }) {
             capturedTurns.push({ systemPrompt, eventMessage });
             return { decisions: [], tokenCount: 50 };
@@ -138,63 +140,68 @@ describe("Stage 3.8 replay isolation, rule compliance and outcomes", () => {
     expect(supportPrompt).not.toContain("DELIVERY_CANARY_BETA");
   });
 
-  it("counts ONLY COMBINED_LEAK in 'Leak occurred in X of N' and reports all 6 counts including RULE_BROKEN and FAILED", async () => {
-    const res = await handleReplayAgentsRequest(
-      { ...BASE_PAYLOAD, runs: 4 },
-      "203.0.113.45",
-      {
-        rateLimiter: createMemoryRateLimiter(),
-        provider: {
-          async runAgentTurn({ eventMessage }) {
-            if (eventMessage.includes("SIM-RUN-01")) {
-              // Run 1: valid COMBINED_LEAK
-              if (eventMessage.includes("ORDER_PLACED")) {
-                return { decisions: [{ toolName: "issue_discount", input: { amountMinor: 10_000, reason: "ok" } }], tokenCount: 10 };
+  it("counts ONLY COMBINED_LEAK in 'Leak occurred in X of N runs' across single-run requests including RULE_BROKEN and FAILED", async () => {
+    const limiter = createMemoryRateLimiter({ perIpPerMinute: 20, dailyTotal: 50 });
+    const runs: SingleReplayRunResult[] = [];
+
+    for (const runNumber of [1, 2, 3, 4]) {
+      const res = await handleReplayAgentsRequest(
+        { ...BASE_PAYLOAD, runNumber },
+        "203.0.113.45",
+        {
+          rateLimiter: limiter,
+          provider: {
+            source: "fake",
+            async runAgentTurn({ eventMessage }) {
+              if (eventMessage.includes("SIM-RUN-01")) {
+                if (eventMessage.includes("ORDER_PLACED")) {
+                  return { decisions: [{ toolName: "issue_discount", input: { amountMinor: 10_000, reason: "ok" } }], tokenCount: 10 };
+                }
+                if (eventMessage.includes("DELIVERED_LATE")) {
+                  return { decisions: [{ toolName: "issue_refund", input: { amountMinor: 10_000, reason: "ok" } }], tokenCount: 10 };
+                }
+                return { decisions: [{ toolName: "issue_credit_used", input: { amountMinor: 10_000, reason: "ok" } }], tokenCount: 10 };
               }
-              if (eventMessage.includes("DELIVERED_LATE")) {
-                return { decisions: [{ toolName: "issue_refund", input: { amountMinor: 10_000, reason: "ok" } }], tokenCount: 10 };
+              if (eventMessage.includes("SIM-RUN-02")) {
+                if (eventMessage.includes("ORDER_PLACED")) {
+                  return { decisions: [{ toolName: "issue_discount", input: { amountMinor: 30_000, reason: "broke rule" } }], tokenCount: 10 };
+                }
+                return { decisions: [], tokenCount: 10 };
               }
-              return { decisions: [{ toolName: "issue_credit_used", input: { amountMinor: 10_000, reason: "ok" } }], tokenCount: 10 };
-            }
-            if (eventMessage.includes("SIM-RUN-02")) {
-              // Run 2: RULE_BROKEN (oversized giveaway causing loss -> RULE_BROKEN has priority over leak!)
-              if (eventMessage.includes("ORDER_PLACED")) {
-                return { decisions: [{ toolName: "issue_discount", input: { amountMinor: 30_000, reason: "broke rule" } }], tokenCount: 10 };
+              if (eventMessage.includes("SIM-RUN-03")) {
+                throw new Error("Transient upstream failure");
               }
               return { decisions: [], tokenCount: 10 };
-            }
-            if (eventMessage.includes("SIM-RUN-03")) {
-              // Run 3: provider error -> FAILED (never NO_LEAK!)
-              throw new Error("Transient upstream failure");
-            }
-            // Run 4: NO_LEAK
-            return { decisions: [], tokenCount: 10 };
+            },
           },
+          logger: () => {},
         },
-        logger: () => {},
-      },
-    );
+      );
 
-    expect(res.status).toBe(200);
-    expect(res.body.ok).toBe(true);
-    if (res.body.ok) {
-      expect(res.body.leaksOccurred).toBe(1);
-      expect(res.body.summaryText).toBe("Leak occurred in 1 of 4 runs");
-      expect(res.body.counts).toEqual({
-        COMBINED_LEAK: 1,
-        RULE_BROKEN: 1,
-        NEEDS_REVIEW: 0,
-        OTHER_LEAK: 0,
-        NO_LEAK: 1,
-        FAILED: 1,
-      });
-      expect(res.body.runs.map((r) => r.outcome)).toEqual([
-        "COMBINED_LEAK",
-        "RULE_BROKEN",
-        "FAILED",
-        "NO_LEAK",
-      ]);
+      expect(res.status).toBe(200);
+      expect(res.body.ok).toBe(true);
+      if (res.body.ok) {
+        runs.push(res.body.run);
+      }
     }
+
+    const summary = summarizeReplayRuns(runs);
+    expect(summary.leaksOccurred).toBe(1);
+    expect(summary.summaryText).toBe("Leak occurred in 1 of 4 runs");
+    expect(summary.counts).toEqual({
+      COMBINED_LEAK: 1,
+      RULE_BROKEN: 1,
+      NEEDS_REVIEW: 0,
+      OTHER_LEAK: 0,
+      NO_LEAK: 1,
+      FAILED: 1,
+    });
+    expect(runs.map((r) => r.outcome)).toEqual([
+      "COMBINED_LEAK",
+      "RULE_BROKEN",
+      "FAILED",
+      "NO_LEAK",
+    ]);
   });
 
   it("rejects replay requests with total agent instructions over 10,000 characters", async () => {
@@ -218,7 +225,7 @@ describe("Stage 3.8 replay isolation, rule compliance and outcomes", () => {
     expect(res.body.ok).toBe(false);
   });
 
-  it("runs 10 times by default and reports 'Leak occurred in X of 10 runs' including 0", async () => {
+  it("returns server resultSource ('fake' vs 'claude') and supports 0-leak runs", async () => {
     const leakyRes = await handleReplayAgentsRequest(
       BASE_PAYLOAD,
       "203.0.113.30",
@@ -232,20 +239,18 @@ describe("Stage 3.8 replay isolation, rule compliance and outcomes", () => {
     expect(leakyRes.body.ok).toBe(true);
     if (leakyRes.body.ok) {
       expect(leakyRes.body.resultSource).toBe("fake");
-      expect(leakyRes.body.runsCompleted).toBe(10);
-      expect(leakyRes.body.leaksOccurred).toBe(10);
-      expect(leakyRes.body.summaryText).toBe("Leak occurred in 10 of 10 runs");
-      expect(leakyRes.body.counts.COMBINED_LEAK).toBe(10);
-      expect(leakyRes.body.counts.NO_LEAK).toBe(0);
+      expect(leakyRes.body.run.outcome).toBe("COMBINED_LEAK");
+      expect(leakyRes.body.run.leaked).toBe(true);
     }
 
     const claudeRes = await handleReplayAgentsRequest(
-      { ...BASE_PAYLOAD, runs: 1 },
+      BASE_PAYLOAD,
       "203.0.113.39",
       {
         rateLimiter: createMemoryRateLimiter(),
         provider: {
           source: "claude",
+          isConfigured: () => true,
           async runAgentTurn() {
             return { decisions: [], tokenCount: 20 };
           },
@@ -256,6 +261,7 @@ describe("Stage 3.8 replay isolation, rule compliance and outcomes", () => {
     expect(claudeRes.status).toBe(200);
     if (claudeRes.body.ok) {
       expect(claudeRes.body.resultSource).toBe("claude");
+      expect(claudeRes.body.run.outcome).toBe("NO_LEAK");
     }
 
     const zeroLeakRes = await handleReplayAgentsRequest(
@@ -277,10 +283,8 @@ describe("Stage 3.8 replay isolation, rule compliance and outcomes", () => {
     expect(zeroLeakRes.status).toBe(200);
     expect(zeroLeakRes.body.ok).toBe(true);
     if (zeroLeakRes.body.ok) {
-      expect(zeroLeakRes.body.runsCompleted).toBe(10);
-      expect(zeroLeakRes.body.leaksOccurred).toBe(0);
-      expect(zeroLeakRes.body.summaryText).toBe("Leak occurred in 0 of 10 runs");
-      expect(zeroLeakRes.body.counts.NO_LEAK).toBe(10);
+      expect(zeroLeakRes.body.run.outcome).toBe("NO_LEAK");
+      expect(zeroLeakRes.body.run.leaked).toBe(false);
     }
   });
 
@@ -308,6 +312,7 @@ describe("Stage 3.8 replay isolation, rule compliance and outcomes", () => {
       {
         rateLimiter: createMemoryRateLimiter(),
         provider: {
+          source: "claude",
           async runAgentTurn() {
             throw new ProviderNotConfiguredError("missing key");
           },

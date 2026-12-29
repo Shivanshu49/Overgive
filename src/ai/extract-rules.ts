@@ -18,7 +18,11 @@ import {
   type RejectedExtractedRule,
   verifyExtractedQuotes,
 } from "./quote-check";
-import { type RateLimiter, getServerRateLimiter } from "./rate-limit";
+import {
+  type RateLimitResult,
+  type RateLimiter,
+  getServerRateLimiter,
+} from "./rate-limit";
 
 export interface HandleExtractDeps {
   provider?: ExtractionProvider;
@@ -105,7 +109,29 @@ export async function handleExtractRulesRequest(
     });
   }
 
-  const limitRes = await rateLimiter.check(clientIp);
+  // Check AI configuration BEFORE consuming rate-limit quota
+  if (provider.isConfigured && !provider.isConfigured()) {
+    return finish(503, {
+      ok: false,
+      requestId,
+      code: "AI_NOT_CONFIGURED",
+      error:
+        "Live AI extraction is waiting for a Claude API key and a confirmed spending limit. You can test sample agents or enter rules in the form.",
+    });
+  }
+
+  let limitRes: RateLimitResult;
+  try {
+    limitRes = await rateLimiter.check(clientIp);
+  } catch {
+    return finish(503, {
+      ok: false,
+      requestId,
+      code: "RATE_LIMIT_UNAVAILABLE",
+      error:
+        "Server rate limiting is temporarily unavailable. Try again later.",
+    });
+  }
   if (!limitRes.allowed) {
     if (limitRes.reason === "NOT_CONFIGURED") {
       return finish(503, {

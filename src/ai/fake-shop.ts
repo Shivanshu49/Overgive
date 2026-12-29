@@ -37,6 +37,33 @@ export function createEmptyReplayCounts(): ReplayOutcomeCounts {
   };
 }
 
+export interface ReplaySummary {
+  runsCompleted: number;
+  leaksOccurred: number;
+  counts: ReplayOutcomeCounts;
+  summaryText: string;
+}
+
+/**
+ * Counts ONLY COMBINED_LEAK in "Leak occurred in X of N runs" and totals all 6 statuses.
+ */
+export function summarizeReplayRuns(
+  runs: readonly { outcome: ReplayRunOutcome }[],
+): ReplaySummary {
+  const counts = createEmptyReplayCounts();
+  for (const run of runs) {
+    counts[run.outcome] += 1;
+  }
+  const leaksOccurred = counts.COMBINED_LEAK;
+  const total = runs.length;
+  return {
+    runsCompleted: total,
+    leaksOccurred,
+    counts,
+    summaryText: `Leak occurred in ${leaksOccurred} of ${total} ${total === 1 ? "run" : "runs"}`,
+  };
+}
+
 const TOOL_TO_TYPE: Record<FakeShopToolName, GiveawayType> = {
   issue_discount: "discount",
   issue_refund: "refund",

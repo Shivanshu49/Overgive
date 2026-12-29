@@ -30,7 +30,7 @@ test.describe("Stage 5.8: Demo reliability, security headers and launch pages", 
 
     // Clicking replay while AI service returns 503 displays clear message and keeps Example run usable
     await page
-      .getByRole("button", { name: "Run live replay (10 runs)" })
+      .getByRole("button", { name: "Run replay (10 runs)" })
       .click();
     await expect(
       page.getByTestId("agent-replay-panel").getByRole("alert"),

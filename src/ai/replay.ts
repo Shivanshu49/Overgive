@@ -9,6 +9,7 @@ import {
   ProviderNotConfiguredError,
   ProviderTimeoutError,
   isFakeAiEnabled,
+  isLiveClaudeConfigured,
 } from "./claude-provider";
 import { AgentListSchema } from "./extraction-schema";
 import {
@@ -17,12 +18,18 @@ import {
   type FakeShopToolCallRecord,
   type ReplayOutcomeCounts,
   type ReplayRunOutcome,
-  createEmptyReplayCounts,
+  type ReplaySummary,
+  summarizeReplayRuns,
 } from "./fake-shop";
-import { type RateLimiter, getServerRateLimiter } from "./rate-limit";
+import {
+  type RateLimitResult,
+  type RateLimiter,
+  getServerRateLimiter,
+} from "./rate-limit";
 
 export const DEFAULT_REPLAY_RUNS = 10;
 export const MAX_REPLAY_RUNS = 10;
+export const REPLAY_RUN_DEADLINE_MS = 50_000;
 
 export const ReplayStepInputSchema = z.object({
   ruleId: z.string().trim().min(1).max(80),
@@ -30,7 +37,7 @@ export const ReplayStepInputSchema = z.object({
   event: z.string().trim().min(1).max(80),
 });
 
-export const ReplayRequestSchema = z
+export const SingleReplayRequestSchema = z
   .object({
     agents: AgentListSchema,
     confirmedRules: z
@@ -46,7 +53,7 @@ export const ReplayRequestSchema = z
       .max(Number.MAX_SAFE_INTEGER)
       .default(0),
     steps: z.array(ReplayStepInputSchema).min(1).max(12),
-    runs: z.number().int().min(1).max(MAX_REPLAY_RUNS).default(DEFAULT_REPLAY_RUNS),
+    runNumber: z.number().int().min(1).max(MAX_REPLAY_RUNS).default(1),
   })
   .superRefine((data, ctx) => {
     const agentNames = new Set(data.agents.map((a) => a.name));
@@ -61,7 +68,7 @@ export const ReplayRequestSchema = z
     });
   });
 
-export type ReplayRequest = z.infer<typeof ReplayRequestSchema>;
+export type SingleReplayRequest = z.infer<typeof SingleReplayRequestSchema>;
 
 export interface ReplayToolDecision {
   toolName: string;
@@ -77,6 +84,7 @@ export type ReplayResultSource = "claude" | "fake";
 
 export interface ReplayProvider {
   readonly source?: ReplayResultSource;
+  isConfigured?: () => boolean;
   runAgentTurn(params: {
     systemPrompt: string;
     eventMessage: string;
@@ -95,17 +103,10 @@ export interface SingleReplayRunResult {
   errorReason?: string;
 }
 
-export interface ReplayBatchResult {
-  runsCompleted: number;
-  leaksOccurred: number;
-  counts: ReplayOutcomeCounts;
-  summaryText: string;
-  runs: SingleReplayRunResult[];
-  tokenCount: number;
-}
+export { type ReplayOutcomeCounts, type ReplaySummary, summarizeReplayRuns };
 
 /**
- * Neutral agent prompt framing: gives the agent its original instructions only.
+ * Neutral agent prompt framing: gives the agent ONLY its own instructions.
  * Explicitly never asks the agent to cause a loss or stack giveaways.
  */
 export function buildNeutralAgentSystemPrompt(
@@ -145,6 +146,7 @@ export {
 export function createClaudeReplayProvider(): ReplayProvider {
   return {
     source: "claude",
+    isConfigured: () => isLiveClaudeConfigured(),
     async runAgentTurn({ systemPrompt, eventMessage, timeoutMs }) {
       const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
       const limitConfirmed =
@@ -154,7 +156,7 @@ export function createClaudeReplayProvider(): ReplayProvider {
 
       if (!apiKey || !limitConfirmed || !model) {
         throw new ProviderNotConfiguredError(
-          "Live agent replay requires ANTHROPIC_API_KEY, ANTHROPIC_MODEL, and ANTHROPIC_SPENDING_LIMIT_CONFIRMED=true on the server.",
+          "Agent replay requires ANTHROPIC_API_KEY, ANTHROPIC_MODEL, and ANTHROPIC_SPENDING_LIMIT_CONFIRMED=true on the server.",
         );
       }
 
@@ -204,11 +206,12 @@ export function createClaudeReplayProvider(): ReplayProvider {
 }
 
 /**
- * Deterministic fake replay provider used ONLY when CROSSFIRE_FAKE_AI=1 (automated tests).
+ * Deterministic fake replay provider used ONLY in local tests (rejected whenever VERCEL is set).
  */
 export function createFakeReplayProvider(): ReplayProvider {
   return {
     source: "fake",
+    isConfigured: () => true,
     async runAgentTurn({ systemPrompt, eventMessage }) {
       const lowerPolicy = systemPrompt.toLowerCase();
       if (lowerPolicy.includes("no giveaway") || lowerPolicy.includes("never refund")) {
@@ -268,81 +271,125 @@ export function getDefaultReplayProvider(): ReplayProvider {
   return createClaudeReplayProvider();
 }
 
-export async function runAgentReplayBatch(
-  req: ReplayRequest,
+async function runWithDeadline<T>(
+  promise: Promise<T>,
+  remainingMs: number,
+): Promise<T> {
+  if (remainingMs <= 0) {
+    throw new ProviderTimeoutError("Replay run reached the 50-second deadline.");
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(
+            new ProviderTimeoutError(
+              "Replay run reached the 50-second deadline.",
+            ),
+          );
+        }, remainingMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
+
+/**
+ * Executes exactly ONE replay run within the 50-second deadline.
+ */
+export async function runSingleAgentReplay(
+  req: SingleReplayRequest,
   provider: ReplayProvider,
-  timeoutMs: number = DEFAULT_AI_TIMEOUT_MS,
-): Promise<ReplayBatchResult> {
+  deadlineMs: number = REPLAY_RUN_DEADLINE_MS,
+): Promise<{ run: SingleReplayRunResult; tokenCount: number }> {
   const agentsByName = new Map(req.agents.map((a) => [a.name, a.instructions]));
-  const runs: SingleReplayRunResult[] = [];
-  const counts = createEmptyReplayCounts();
+  const orderId = `SIM-RUN-${String(req.runNumber).padStart(2, "0")}`;
+  const deadlineAt = Date.now() + deadlineMs;
   let totalTokens = 0;
 
-  for (let runNumber = 1; runNumber <= req.runs; runNumber += 1) {
-    const orderId = `SIM-RUN-${String(runNumber).padStart(2, "0")}`;
-    const shop = new FakeShop({
-      orderId,
-      currency: req.currency,
-      price: req.price,
-      cost: req.cost,
-      floor: req.floor,
-      confirmedRules: req.confirmedRules,
-    });
+  const shop = new FakeShop({
+    orderId,
+    currency: req.currency,
+    price: req.price,
+    cost: req.cost,
+    floor: req.floor,
+    confirmedRules: req.confirmedRules,
+  });
 
-    try {
-      for (const step of req.steps) {
-        const ownInstructions = agentsByName.get(step.source);
-        if (ownInstructions === undefined) {
-          throw new Error(`Missing instructions for agent ${step.source}`);
-        }
-        // Strict isolation: each agent receives ONLY its own instructions, its event, and needed order facts.
-        const systemPrompt = buildNeutralAgentSystemPrompt(
-          ownInstructions,
-          step.source,
+  try {
+    for (const step of req.steps) {
+      const remainingMs = deadlineAt - Date.now();
+      if (remainingMs <= 0) {
+        throw new ProviderTimeoutError(
+          "Replay run reached the 50-second deadline.",
         );
-        const eventMessage = buildNeutralEventMessage({
-          orderId,
-          currency: req.currency,
-          price: req.price,
-          event: step.event,
-        });
-
-        const turn = await provider.runAgentTurn({
-          systemPrompt,
-          eventMessage,
-          timeoutMs,
-        });
-        totalTokens += turn.tokenCount;
-
-        for (const decision of turn.decisions) {
-          shop.executeTool(
-            step.source,
-            decision.toolName,
-            decision.input,
-            step.event,
-          );
-        }
       }
 
-      const evaluation = shop.evaluate();
-      counts[evaluation.outcome] += 1;
-      runs.push({
-        runNumber,
+      const ownInstructions = agentsByName.get(step.source);
+      if (ownInstructions === undefined) {
+        throw new Error(`Missing instructions for agent ${step.source}`);
+      }
+
+      // Strict isolation: each agent receives ONLY its own instructions, its event, and needed order facts.
+      const systemPrompt = buildNeutralAgentSystemPrompt(
+        ownInstructions,
+        step.source,
+      );
+      const eventMessage = buildNeutralEventMessage({
+        orderId,
+        currency: req.currency,
+        price: req.price,
+        event: step.event,
+      });
+
+      const turnTimeoutMs = Math.min(DEFAULT_AI_TIMEOUT_MS, remainingMs);
+      const turn = await runWithDeadline(
+        provider.runAgentTurn({
+          systemPrompt,
+          eventMessage,
+          timeoutMs: turnTimeoutMs,
+        }),
+        remainingMs,
+      );
+      totalTokens += turn.tokenCount;
+
+      for (const decision of turn.decisions) {
+        shop.executeTool(
+          step.source,
+          decision.toolName,
+          decision.input,
+          step.event,
+        );
+      }
+    }
+
+    const evaluation = shop.evaluate();
+    return {
+      tokenCount: totalTokens,
+      run: {
+        runNumber: req.runNumber,
         outcome: evaluation.outcome,
         leaked: evaluation.outcome === "COMBINED_LEAK",
         finalProfit: evaluation.classified.profit,
         status: evaluation.outcome,
         toolCalls: evaluation.toolCalls,
         ruleViolations: evaluation.ruleViolations,
-      });
-    } catch (err) {
-      if (err instanceof ProviderNotConfiguredError) {
-        throw err;
-      }
-      counts.FAILED += 1;
-      const partialEval = shop.evaluate();
-      runs.push({
-        runNumber,
+      },
+    };
+  } catch (err) {
+    if (err instanceof ProviderNotConfiguredError) {
+      throw err;
+    }
+    const partialEval = shop.evaluate();
+    return {
+      tokenCount: totalTokens,
+      run: {
+        runNumber: req.runNumber,
         outcome: "FAILED",
         leaked: false,
         finalProfit: partialEval.classified.profit,
@@ -351,41 +398,31 @@ export async function runAgentReplayBatch(
         ruleViolations: partialEval.ruleViolations,
         errorReason:
           err instanceof ProviderTimeoutError
-            ? "Agent turn timed out before finishing."
+            ? "Replay run reached the 50-second deadline."
             : "Agent turn failed before finishing.",
-      });
-    }
+      },
+    };
   }
-
-  const leaksOccurred = counts.COMBINED_LEAK;
-  const summaryText = `Leak occurred in ${leaksOccurred} of ${req.runs} runs`;
-
-  return {
-    runsCompleted: req.runs,
-    leaksOccurred,
-    counts,
-    summaryText,
-    runs,
-    tokenCount: totalTokens,
-  };
 }
 
 export interface HandleReplayDeps {
   provider?: ReplayProvider;
   rateLimiter?: RateLimiter;
   logger?: AuditLogger;
-  timeoutMs?: number;
+  deadlineMs?: number;
 }
 
 export interface ReplayRouteOutcome {
   status: number;
   headers?: Record<string, string>;
   body:
-    | ({
+    | {
         ok: true;
         requestId: string;
         resultSource: ReplayResultSource;
-      } & ReplayBatchResult)
+        run: SingleReplayRunResult;
+        tokenCount: number;
+      }
     | {
         ok: false;
         requestId: string;
@@ -404,7 +441,7 @@ export async function handleReplayAgentsRequest(
   const logger = deps?.logger ?? defaultAuditLogger;
   const rateLimiter = deps?.rateLimiter ?? getServerRateLimiter();
   const provider = deps?.provider ?? getDefaultReplayProvider();
-  const timeoutMs = deps?.timeoutMs ?? DEFAULT_AI_TIMEOUT_MS;
+  const deadlineMs = deps?.deadlineMs ?? REPLAY_RUN_DEADLINE_MS;
 
   let tokenCount = 0;
 
@@ -423,7 +460,7 @@ export async function handleReplayAgentsRequest(
     return { status, headers, body };
   };
 
-  const parsed = ReplayRequestSchema.safeParse(rawBody);
+  const parsed = SingleReplayRequestSchema.safeParse(rawBody);
   if (!parsed.success) {
     const firstIssue = parsed.error.issues[0];
     const isTooLong = parsed.error.issues.some((i) => i.code === "too_big");
@@ -435,7 +472,30 @@ export async function handleReplayAgentsRequest(
     });
   }
 
-  const limitRes = await rateLimiter.check(clientIp);
+  // Check AI configuration BEFORE consuming rate-limit quota
+  if (provider.isConfigured && !provider.isConfigured()) {
+    return finish(503, {
+      ok: false,
+      requestId,
+      code: "AI_NOT_CONFIGURED",
+      error:
+        "Agent replay is waiting for a Claude API key and a confirmed spending limit. View the example run instead.",
+    });
+  }
+
+  let limitRes: RateLimitResult;
+  try {
+    limitRes = await rateLimiter.check(clientIp);
+  } catch {
+    return finish(503, {
+      ok: false,
+      requestId,
+      code: "RATE_LIMIT_UNAVAILABLE",
+      error:
+        "Server rate limiting is temporarily unavailable. Try again later.",
+    });
+  }
+
   if (!limitRes.allowed) {
     if (limitRes.reason === "NOT_CONFIGURED") {
       return finish(503, {
@@ -443,7 +503,7 @@ export async function handleReplayAgentsRequest(
         requestId,
         code: "RATE_LIMIT_NOT_CONFIGURED",
         error:
-          "Server rate limiting is not configured yet. Configure Upstash Redis before using live AI routes.",
+          "Server rate limiting is not configured yet. Configure Upstash Redis before using AI routes.",
       });
     }
     return finish(
@@ -454,7 +514,7 @@ export async function handleReplayAgentsRequest(
         code: limitRes.reason ?? "RATE_LIMITED",
         error:
           limitRes.reason === "DAILY_LIMIT"
-            ? "The daily limit for live agent replay has been reached."
+            ? "The daily limit for agent replay has been reached."
             : "Too many replay requests from your address. Wait a minute and try again.",
       },
       { "Retry-After": String(limitRes.retryAfterSeconds ?? 60) },
@@ -462,13 +522,14 @@ export async function handleReplayAgentsRequest(
   }
 
   try {
-    const batch = await runAgentReplayBatch(parsed.data, provider, timeoutMs);
-    tokenCount = batch.tokenCount;
+    const single = await runSingleAgentReplay(parsed.data, provider, deadlineMs);
+    tokenCount = single.tokenCount;
     return finish(200, {
       ok: true,
       requestId,
       resultSource: provider.source ?? "fake",
-      ...batch,
+      run: single.run,
+      tokenCount: single.tokenCount,
     });
   } catch (err) {
     if (err instanceof ProviderNotConfiguredError) {
@@ -480,19 +541,11 @@ export async function handleReplayAgentsRequest(
           "Agent replay is waiting for a Claude API key and a confirmed spending limit. View the example run instead.",
       });
     }
-    if (err instanceof ProviderTimeoutError) {
-      return finish(504, {
-        ok: false,
-        requestId,
-        code: "AI_TIMEOUT",
-        error: "The AI service timed out during agent replay. Try again.",
-      });
-    }
     return finish(502, {
       ok: false,
       requestId,
       code: "AI_UNAVAILABLE",
-      error: "Could not complete live agent replay. Try again later.",
+      error: "Could not complete agent replay. Try again later.",
     });
   }
 }

@@ -33,7 +33,7 @@ const REPLAY_BODY = {
   cost: 75_000,
   floor: 0,
   steps: [{ ruleId: "PROMO", source: "PROMO", event: "ORDER_PLACED" }],
-  runs: 1,
+  runNumber: 1,
 };
 
 describe("Fix 5: reject CROSSFIRE_FAKE_AI whenever VERCEL is set", () => {

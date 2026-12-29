@@ -81,17 +81,25 @@ test.describe("Stage 3: Instructions, confirmation, readings and replay", () => 
     await expect(page.getByTestId("replay-cost-estimate")).toContainText("$");
     expect(apiUrls).toEqual([]);
 
-    // Part B: Run replay with fake AI response -> 10 of 10 leaks, labeled Example run (never Recorded run or live)
+    // Part B: Run 10 replays one by one with fake AI response -> 10 requests, 10 of 10 leaks, labeled Example run
+    const replayRequests: string[] = [];
+    page.on("request", (req) => {
+      if (req.url().includes("/api/replay-agents")) {
+        replayRequests.push(req.url());
+      }
+    });
+
     await page
-      .getByRole("button", { name: "Run live replay (10 runs)" })
+      .getByRole("button", { name: "Run replay (10 runs)" })
       .click();
     const replayResult = page.getByTestId("live-replay-result");
     await expect(replayResult).toBeVisible();
+    await expect(replayResult).toContainText("Leak occurred in 10 of 10 runs");
     await expect(replayResult).toContainText("Example run");
     await expect(replayResult).not.toContainText(/recorded run/i);
     await expect(replayResult).not.toContainText(/\blive\b/i);
-    await expect(replayResult).toContainText("Leak occurred in 10 of 10 runs");
     await expect(page.getByTestId("replay-outcome-counts")).toContainText("Combined leak");
+    expect(replayRequests).toHaveLength(10);
 
     // Part C: Replace each agent's instructions with strict no-giveaway policy -> 0 of 10 leaks
     await page
@@ -104,8 +112,26 @@ test.describe("Stage 3: Instructions, confirmation, readings and replay", () => 
       .getByLabel("Agent 3 instructions")
       .fill("No giveaway is allowed on any order.");
     await page
-      .getByRole("button", { name: "Run live replay (10 runs)" })
+      .getByRole("button", { name: "Run replay (10 runs)" })
       .click();
     await expect(replayResult).toContainText("Leak occurred in 0 of 10 runs");
+
+    // Part D: Cancel mid-replay keeps partial results
+    let interceptedCount = 0;
+    await page.route("**/api/replay-agents", async (route) => {
+      interceptedCount += 1;
+      if (interceptedCount >= 2) {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+      }
+      await route.continue();
+    });
+
+    await page.getByLabel("Replay run count").selectOption("5");
+    await page.getByRole("button", { name: "Run replay (5 runs)" }).click();
+    await expect(page.getByTestId("replay-progress")).toBeVisible();
+    await expect(replayResult).toContainText("Leak occurred in 0 of 1 run");
+    await page.getByRole("button", { name: "Cancel replay" }).click();
+    await expect(replayResult).toContainText("Canceled after");
+    await expect(replayResult).toContainText("partial results kept");
   });
 });
