@@ -6,14 +6,25 @@ test.describe("Stage 3: Instructions, confirmation, readings and replay", () => 
   }) => {
     await page.goto("/agent-test");
 
-    const pasted = [
-      "Promo agent gives 100 discount on every order.",
-      "Delivery agent refunds 100 when late.",
-      "Support agent gives up to 100 credit for loyal customers on complaints.",
-      "Always thank the customer politely.",
-    ].join("\n");
+    await page.getByLabel("Agent 1 name").fill("PROMO");
+    await page
+      .getByLabel("Agent 1 instructions")
+      .fill("Promo agent gives 100 discount on every order.");
 
-    await page.getByRole("textbox", { name: "Agent instructions" }).fill(pasted);
+    await page.getByRole("button", { name: "Add agent" }).click();
+    await page.getByLabel("Agent 2 name").fill("LATE_DELIVERY");
+    await page
+      .getByLabel("Agent 2 instructions")
+      .fill("Delivery agent refunds 100 when late.");
+
+    await page.getByRole("button", { name: "Add agent" }).click();
+    await page.getByLabel("Agent 3 name").fill("SUPPORT");
+    await page
+      .getByLabel("Agent 3 instructions")
+      .fill(
+        "Support agent gives up to 100 credit for loyal customers on complaints.\nAlways thank the customer politely.",
+      );
+
     await page.getByRole("button", { name: "Read rules with AI" }).click();
 
     const confirmSection = page.getByTestId("confirmation-section");
@@ -77,9 +88,15 @@ test.describe("Stage 3: Instructions, confirmation, readings and replay", () => 
     await expect(liveResult).toBeVisible();
     await expect(liveResult).toContainText("leak occurred in 10 of 10 runs");
 
-    // Part C: Replace instructions with strict no-giveaway policy -> 0 of 10 leaks
+    // Part C: Replace each agent's instructions with strict no-giveaway policy -> 0 of 10 leaks
     await page
-      .getByRole("textbox", { name: "Agent instructions" })
+      .getByLabel("Agent 1 instructions")
+      .fill("No giveaway is allowed on any order.");
+    await page
+      .getByLabel("Agent 2 instructions")
+      .fill("Never refund any order.");
+    await page
+      .getByLabel("Agent 3 instructions")
       .fill("No giveaway is allowed on any order.");
     await page
       .getByRole("button", { name: "Run live replay (10 runs)" })

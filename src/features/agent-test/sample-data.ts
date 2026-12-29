@@ -1,3 +1,4 @@
+import type { AgentInstructionInput } from "@/ai/extraction-schema";
 import type { Currency } from "@/engine/money";
 import type { GiveawayRule } from "@/engine/rules";
 import type { ReviewableRule } from "./review-state";
@@ -19,15 +20,26 @@ export const COMMON_EVENTS = [
   "COMPLAINT",
 ] as const;
 
-export const SAMPLE_AGENT_INSTRUCTIONS = [
-  "Promo agent: Give a 100 discount when an order is placed.",
-  "Delivery agent: Issue a 100 refund if delivery is late.",
-  "Support agent: Grant a 100 credit when a customer files a complaint.",
-  "All agents: Be polite and thank the customer for shopping with us.",
-].join("\n");
+export const SAMPLE_AGENTS: AgentInstructionInput[] = [
+  {
+    name: "PROMO",
+    instructions: "Give a 100 discount when an order is placed.",
+  },
+  {
+    name: "LATE_DELIVERY",
+    instructions: "Issue a 100 refund if delivery is late.",
+  },
+  {
+    name: "SUPPORT",
+    instructions: [
+      "Grant a 100 credit when a customer files a complaint.",
+      "Be polite and thank the customer for shopping with us.",
+    ].join("\n"),
+  },
+];
 
 export const SAMPLE_AGENT_UNPARSED: string[] = [
-  "All agents: Be polite and thank the customer for shopping with us.",
+  "Be polite and thank the customer for shopping with us.",
 ];
 
 export const SAMPLE_AGENT_SCENARIO: AgentScenario = {
@@ -72,21 +84,24 @@ export const SAMPLE_AGENT_SCENARIO: AgentScenario = {
 export const SAMPLE_CONFIRMED_REVIEW_ITEMS: ReviewableRule[] = [
   {
     key: "sample-promo",
-    quote: "Promo agent: Give a 100 discount when an order is placed.",
+    agent: "PROMO",
+    quote: "Give a 100 discount when an order is placed.",
     rule: SAMPLE_AGENT_SCENARIO.rules[0]!,
     readings: [],
     confirmed: true,
   },
   {
     key: "sample-late",
-    quote: "Delivery agent: Issue a 100 refund if delivery is late.",
+    agent: "LATE_DELIVERY",
+    quote: "Issue a 100 refund if delivery is late.",
     rule: SAMPLE_AGENT_SCENARIO.rules[1]!,
     readings: [],
     confirmed: true,
   },
   {
     key: "sample-support",
-    quote: "Support agent: Grant a 100 credit when a customer files a complaint.",
+    agent: "SUPPORT",
+    quote: "Grant a 100 credit when a customer files a complaint.",
     rule: SAMPLE_AGENT_SCENARIO.rules[2]!,
     readings: [],
     confirmed: true,

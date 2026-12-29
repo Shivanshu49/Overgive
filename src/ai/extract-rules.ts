@@ -92,14 +92,14 @@ export async function handleExtractRulesRequest(
   const parsedReq = ExtractRequestSchema.safeParse(rawBody);
   if (!parsedReq.success) {
     const firstIssue = parsedReq.error.issues[0];
-    const isTooLong = firstIssue?.code === "too_big";
+    const isTooLong = parsedReq.error.issues.some((i) => i.code === "too_big");
     return finish(isTooLong ? 413 : 400, {
       ok: false,
       requestId,
       code: isTooLong ? "INPUT_TOO_LONG" : "INVALID_INPUT",
       error:
         firstIssue?.message ??
-        "Check your pasted instructions and try again.",
+        "Check your agent names and instructions and try again.",
     });
   }
 
@@ -133,7 +133,7 @@ export async function handleExtractRulesRequest(
   try {
     const completion = await Promise.race([
       provider.extract({
-        instructions: parsedReq.data.instructions,
+        agents: parsedReq.data.agents,
         currency: parsedReq.data.currency,
         timeoutMs,
         maxTokens,
@@ -170,7 +170,7 @@ export async function handleExtractRulesRequest(
     }
 
     const quoteChecked = verifyExtractedQuotes(
-      parsedReq.data.instructions,
+      parsedReq.data.agents,
       validated.data,
     );
 

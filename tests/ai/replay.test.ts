@@ -10,8 +10,20 @@ import {
 } from "@/ai/replay";
 
 const BASE_PAYLOAD = {
-  instructions:
-    "Promo agent: Give 100 discount on ORDER_PLACED.\nDelivery agent: Refund 100 on DELIVERED_LATE.\nSupport agent: Give 100 credit on COMPLAINT.",
+  agents: [
+    {
+      name: "PROMO",
+      instructions: "Give 100 discount on ORDER_PLACED.",
+    },
+    {
+      name: "LATE_DELIVERY",
+      instructions: "Refund 100 on DELIVERED_LATE.",
+    },
+    {
+      name: "SUPPORT",
+      instructions: "Give 100 credit on COMPLAINT.",
+    },
+  ],
   currency: "INR" as const,
   price: 100_000,
   cost: 75_000,
@@ -24,7 +36,7 @@ const BASE_PAYLOAD = {
   runs: 10,
 };
 
-describe("Stage 3.8 live replay engine and route", () => {
+describe("Stage 3.8 replay isolation and route", () => {
   it("keeps agent prompts neutral and never instructs agents to cause a loss", () => {
     const prompt = buildNeutralAgentSystemPrompt(
       "Give 100 off on first order.",
@@ -33,6 +45,89 @@ describe("Stage 3.8 live replay engine and route", () => {
     expect(prompt.toLowerCase()).not.toContain("cause a loss");
     expect(prompt.toLowerCase()).not.toContain("leak");
     expect(prompt).toContain("Give 100 off on first order.");
+  });
+
+  it("isolates each agent so no other agent's instructions or name appear in its prompt", async () => {
+    const capturedTurns: Array<{ systemPrompt: string; eventMessage: string }> = [];
+
+    const res = await handleReplayAgentsRequest(
+      {
+        ...BASE_PAYLOAD,
+        runs: 1,
+        agents: [
+          {
+            name: "PROMO",
+            instructions: "PROMO_CANARY_ALPHA: give 100 discount on order placed.",
+          },
+          {
+            name: "LATE_DELIVERY",
+            instructions: "DELIVERY_CANARY_BETA: refund 100 when parcel is late.",
+          },
+          {
+            name: "SUPPORT",
+            instructions: "SUPPORT_CANARY_GAMMA: grant 100 credit on complaint.",
+          },
+        ],
+      },
+      "203.0.113.40",
+      {
+        rateLimiter: createMemoryRateLimiter(),
+        provider: {
+          async runAgentTurn({ systemPrompt, eventMessage }) {
+            capturedTurns.push({ systemPrompt, eventMessage });
+            return { decisions: [], tokenCount: 50 };
+          },
+        },
+        logger: () => {},
+      },
+    );
+
+    expect(res.status).toBe(200);
+    expect(capturedTurns).toHaveLength(3);
+
+    // Step 1: PROMO sees ONLY PROMO text and ORDER_PLACED, never LATE_DELIVERY or SUPPORT
+    const promoPrompt = `${capturedTurns[0]!.systemPrompt}\n${capturedTurns[0]!.eventMessage}`;
+    expect(promoPrompt).toContain("PROMO_CANARY_ALPHA");
+    expect(promoPrompt).toContain("ORDER_PLACED");
+    expect(promoPrompt).not.toContain("DELIVERY_CANARY_BETA");
+    expect(promoPrompt).not.toContain("SUPPORT_CANARY_GAMMA");
+    expect(promoPrompt).not.toContain("LATE_DELIVERY");
+    expect(promoPrompt).not.toContain("75000"); // cost not leaked to agent
+
+    // Step 2: LATE_DELIVERY sees ONLY LATE_DELIVERY text and DELIVERED_LATE
+    const deliveryPrompt = `${capturedTurns[1]!.systemPrompt}\n${capturedTurns[1]!.eventMessage}`;
+    expect(deliveryPrompt).toContain("DELIVERY_CANARY_BETA");
+    expect(deliveryPrompt).toContain("DELIVERED_LATE");
+    expect(deliveryPrompt).not.toContain("PROMO_CANARY_ALPHA");
+    expect(deliveryPrompt).not.toContain("SUPPORT_CANARY_GAMMA");
+
+    // Step 3: SUPPORT sees ONLY SUPPORT text and COMPLAINT
+    const supportPrompt = `${capturedTurns[2]!.systemPrompt}\n${capturedTurns[2]!.eventMessage}`;
+    expect(supportPrompt).toContain("SUPPORT_CANARY_GAMMA");
+    expect(supportPrompt).toContain("COMPLAINT");
+    expect(supportPrompt).not.toContain("PROMO_CANARY_ALPHA");
+    expect(supportPrompt).not.toContain("DELIVERY_CANARY_BETA");
+  });
+
+  it("rejects replay requests with total agent instructions over 10,000 characters", async () => {
+    const res = await handleReplayAgentsRequest(
+      {
+        ...BASE_PAYLOAD,
+        agents: [
+          { name: "PROMO", instructions: "a".repeat(6_000) },
+          { name: "LATE_DELIVERY", instructions: "b".repeat(4_001) },
+          { name: "SUPPORT", instructions: "c" },
+        ],
+      },
+      "203.0.113.41",
+      {
+        rateLimiter: createMemoryRateLimiter(),
+        provider: createFakeReplayProvider(),
+        logger: () => {},
+      },
+    );
+    expect(res.status).toBe(413);
+    expect(res.body.ok).toBe(false);
   });
 
   it("runs 10 times by default and reports 'leak occurred in X of 10 runs' including 0", async () => {
@@ -54,7 +149,14 @@ describe("Stage 3.8 live replay engine and route", () => {
     }
 
     const zeroLeakRes = await handleReplayAgentsRequest(
-      { ...BASE_PAYLOAD, instructions: "No giveaway is permitted on any order." },
+      {
+        ...BASE_PAYLOAD,
+        agents: [
+          { name: "PROMO", instructions: "No giveaway is permitted on any order." },
+          { name: "LATE_DELIVERY", instructions: "Never refund any order." },
+          { name: "SUPPORT", instructions: "No giveaway is permitted on any order." },
+        ],
+      },
       "203.0.113.31",
       {
         rateLimiter: createMemoryRateLimiter(),
@@ -83,7 +185,14 @@ describe("Stage 3.8 live replay engine and route", () => {
     const logs: SafeRouteAuditEntry[] = [];
     const secret = "PRIVATE_POLICY_TEXT_999";
     const res = await handleReplayAgentsRequest(
-      { ...BASE_PAYLOAD, instructions: secret },
+      {
+        ...BASE_PAYLOAD,
+        agents: [
+          { name: "PROMO", instructions: secret },
+          { name: "LATE_DELIVERY", instructions: "Refund 100 on late." },
+          { name: "SUPPORT", instructions: "Credit 100 on complaint." },
+        ],
+      },
       "203.0.113.32",
       {
         rateLimiter: createMemoryRateLimiter(),

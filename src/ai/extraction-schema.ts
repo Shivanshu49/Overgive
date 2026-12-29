@@ -3,16 +3,62 @@ import { SUPPORTED_CURRENCIES } from "@/engine/money";
 import { RuleSchema } from "@/engine/rules";
 
 export const MAX_INSTRUCTION_CHARS = 10_000;
+export const MAX_AGENTS_COUNT = 20;
 
-export const ExtractRequestSchema = z.object({
+export const AgentInstructionSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Enter a name for each agent.")
+    .max(80, "Agent name must be 80 characters or fewer."),
   instructions: z
     .string()
     .trim()
-    .min(1, "Paste agent instructions before running rule extraction.")
-    .max(
-      MAX_INSTRUCTION_CHARS,
-      `Instructions must be ${MAX_INSTRUCTION_CHARS.toLocaleString()} characters or fewer.`,
-    ),
+    .min(1, "Enter instructions for each agent."),
+});
+
+export type AgentInstructionInput = z.infer<typeof AgentInstructionSchema>;
+
+export function totalAgentInstructionChars(
+  agents: readonly Pick<AgentInstructionInput, "instructions">[],
+): number {
+  let total = 0;
+  for (const agent of agents) {
+    total += agent.instructions.length;
+  }
+  return total;
+}
+
+export const AgentListSchema = z
+  .array(AgentInstructionSchema)
+  .min(1, "Add at least one agent with instructions.")
+  .max(MAX_AGENTS_COUNT, `At most ${MAX_AGENTS_COUNT} agents are supported.`)
+  .superRefine((agents, ctx) => {
+    const totalChars = totalAgentInstructionChars(agents);
+    if (totalChars > MAX_INSTRUCTION_CHARS) {
+      ctx.addIssue({
+        code: "too_big",
+        origin: "string",
+        maximum: MAX_INSTRUCTION_CHARS,
+        inclusive: true,
+        message: `Total agent instructions must be ${MAX_INSTRUCTION_CHARS.toLocaleString()} characters or fewer.`,
+      });
+    }
+    const seen = new Set<string>();
+    agents.forEach((agent, index) => {
+      if (seen.has(agent.name)) {
+        ctx.addIssue({
+          code: "custom",
+          path: [index, "name"],
+          message: `Duplicate agent name "${agent.name}". Give each agent a unique name.`,
+        });
+      }
+      seen.add(agent.name);
+    });
+  });
+
+export const ExtractRequestSchema = z.object({
+  agents: AgentListSchema,
   currency: z.enum(SUPPORTED_CURRENCIES).default("INR"),
 });
 
@@ -22,6 +68,7 @@ export const RuleReadingSchema = z.object({
 });
 
 export const ExtractedRuleSchema = z.object({
+  agent: z.string().trim().min(1).max(80),
   quote: z.string().min(1),
   rule: RuleSchema,
   readings: z.array(RuleReadingSchema).max(4).default([]),

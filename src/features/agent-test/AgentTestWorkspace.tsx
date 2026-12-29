@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { AgentInstructionInput } from "@/ai/extraction-schema";
 import type { RejectedExtractedRule } from "@/ai/quote-check";
 import type { Currency } from "@/engine/money";
 import type { GiveawayRule } from "@/engine/rules";
@@ -28,7 +29,7 @@ import {
 import { RuleForm } from "./RuleForm";
 import { SAMPLE_RECORDED_REPLAY } from "./recorded-replay";
 import {
-  SAMPLE_AGENT_INSTRUCTIONS,
+  SAMPLE_AGENTS,
   SAMPLE_AGENT_SCENARIO,
   SAMPLE_AGENT_UNPARSED,
   SAMPLE_CONFIRMED_REVIEW_ITEMS,
@@ -78,8 +79,10 @@ export function AgentTestWorkspace({
   const [events, setEvents] = useState<string[]>([...SAMPLE_AGENT_SCENARIO.events]);
   const [rules, setRules] = useState<GiveawayRule[]>([...SAMPLE_AGENT_SCENARIO.rules]);
 
-  const [instructions, setInstructions] = useState(() =>
-    autoRunOnMount ? SAMPLE_AGENT_INSTRUCTIONS : "",
+  const [agents, setAgents] = useState<AgentInstructionInput[]>(() =>
+    autoRunOnMount
+      ? SAMPLE_AGENTS.map((a) => ({ ...a }))
+      : [{ name: "", instructions: "" }],
   );
   const [reviewItems, setReviewItems] = useState<ReviewableRule[]>(() =>
     autoRunOnMount ? [...SAMPLE_CONFIRMED_REVIEW_ITEMS] : [],
@@ -355,8 +358,8 @@ export function AgentTestWorkspace({
       <div className="mb-6">
         <InstructionsConfirmationPanel
           currency={currency}
-          instructions={instructions}
-          onInstructionsChange={setInstructions}
+          agents={agents}
+          onAgentsChange={setAgents}
           reviewItems={reviewItems}
           onReviewItemsChange={(nextItems) => {
             setReviewItems(nextItems);
@@ -491,7 +494,7 @@ export function AgentTestWorkspace({
             price={price}
             cost={cost}
             floor={floor}
-            instructions={instructions}
+            agents={agents}
             targetPath={result.shortest}
             recordedExample={autoRunOnMount ? SAMPLE_RECORDED_REPLAY : null}
           />

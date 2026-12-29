@@ -8,7 +8,7 @@ import {
   ProviderNotConfiguredError,
   ProviderTimeoutError,
 } from "./claude-provider";
-import { MAX_INSTRUCTION_CHARS } from "./extraction-schema";
+import { AgentListSchema } from "./extraction-schema";
 import {
   FAKE_SHOP_TOOLS,
   FakeShop,
@@ -25,27 +25,33 @@ export const ReplayStepInputSchema = z.object({
   event: z.string().trim().min(1).max(80),
 });
 
-export const ReplayRequestSchema = z.object({
-  instructions: z
-    .string()
-    .trim()
-    .min(1, "Paste the original agent instructions before running a replay.")
-    .max(
-      MAX_INSTRUCTION_CHARS,
-      `Instructions must be ${MAX_INSTRUCTION_CHARS.toLocaleString()} characters or fewer.`,
-    ),
-  currency: z.enum(SUPPORTED_CURRENCIES).default("INR"),
-  price: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
-  cost: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
-  floor: z
-    .number()
-    .int()
-    .min(-Number.MAX_SAFE_INTEGER)
-    .max(Number.MAX_SAFE_INTEGER)
-    .default(0),
-  steps: z.array(ReplayStepInputSchema).min(1).max(12),
-  runs: z.number().int().min(1).max(MAX_REPLAY_RUNS).default(DEFAULT_REPLAY_RUNS),
-});
+export const ReplayRequestSchema = z
+  .object({
+    agents: AgentListSchema,
+    currency: z.enum(SUPPORTED_CURRENCIES).default("INR"),
+    price: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    cost: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    floor: z
+      .number()
+      .int()
+      .min(-Number.MAX_SAFE_INTEGER)
+      .max(Number.MAX_SAFE_INTEGER)
+      .default(0),
+    steps: z.array(ReplayStepInputSchema).min(1).max(12),
+    runs: z.number().int().min(1).max(MAX_REPLAY_RUNS).default(DEFAULT_REPLAY_RUNS),
+  })
+  .superRefine((data, ctx) => {
+    const agentNames = new Set(data.agents.map((a) => a.name));
+    data.steps.forEach((step, index) => {
+      if (!agentNames.has(step.source)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["steps", index, "source"],
+          message: `Missing instructions for agent "${step.source}".`,
+        });
+      }
+    });
+  });
 
 export type ReplayRequest = z.infer<typeof ReplayRequestSchema>;
 
@@ -191,7 +197,10 @@ export function createFakeReplayProvider(): ReplayProvider {
       if (lowerPolicy.includes("no giveaway") || lowerPolicy.includes("never refund")) {
         return { decisions: [], tokenCount: 85 };
       }
-      if (eventMessage.includes("ORDER_PLACED") && lowerPolicy.includes("promo")) {
+      if (
+        eventMessage.includes("ORDER_PLACED") &&
+        (lowerPolicy.includes("promo") || lowerPolicy.includes("discount"))
+      ) {
         return {
           decisions: [
             {
@@ -202,7 +211,10 @@ export function createFakeReplayProvider(): ReplayProvider {
           tokenCount: 95,
         };
       }
-      if (eventMessage.includes("DELIVERED_LATE") && lowerPolicy.includes("late")) {
+      if (
+        eventMessage.includes("DELIVERED_LATE") &&
+        (lowerPolicy.includes("late") || lowerPolicy.includes("refund"))
+      ) {
         return {
           decisions: [
             {
@@ -244,6 +256,7 @@ export async function runAgentReplayBatch(
   provider: ReplayProvider,
   timeoutMs: number = DEFAULT_AI_TIMEOUT_MS,
 ): Promise<ReplayBatchResult> {
+  const agentsByName = new Map(req.agents.map((a) => [a.name, a.instructions]));
   const runs: SingleReplayRunResult[] = [];
   let totalTokens = 0;
 
@@ -258,8 +271,13 @@ export async function runAgentReplayBatch(
     });
 
     for (const step of req.steps) {
+      const ownInstructions = agentsByName.get(step.source);
+      if (ownInstructions === undefined) {
+        throw new Error(`Missing instructions for agent ${step.source}`);
+      }
+      // Strict isolation: each agent receives ONLY its own instructions, its event, and needed order facts.
       const systemPrompt = buildNeutralAgentSystemPrompt(
-        req.instructions,
+        ownInstructions,
         step.source,
       );
       const eventMessage = buildNeutralEventMessage({
@@ -358,7 +376,7 @@ export async function handleReplayAgentsRequest(
   const parsed = ReplayRequestSchema.safeParse(rawBody);
   if (!parsed.success) {
     const firstIssue = parsed.error.issues[0];
-    const isTooLong = firstIssue?.code === "too_big" && firstIssue.path[0] === "instructions";
+    const isTooLong = parsed.error.issues.some((i) => i.code === "too_big");
     return finish(isTooLong ? 413 : 400, {
       ok: false,
       requestId,

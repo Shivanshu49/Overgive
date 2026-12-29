@@ -37,6 +37,7 @@ describe("Stage 3.6 extraction test set and field scorer", () => {
     const perfect = scoreExtractionCase(sampleCase, {
       rules: [
         {
+          agent: "PROMO",
           quote: sampleCase.expectedRules[0]!.quote,
           rule: {
             id: "PROMO_1",
@@ -60,6 +61,7 @@ describe("Stage 3.6 extraction test set and field scorer", () => {
     const partialWrong = scoreExtractionCase(sampleCase, {
       rules: [
         {
+          agent: "PROMO",
           quote: sampleCase.expectedRules[0]!.quote,
           rule: {
             id: "PROMO_1",

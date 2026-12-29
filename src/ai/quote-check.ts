@@ -1,9 +1,11 @@
 import type {
+  AgentInstructionInput,
   ExtractedRule,
   ExtractionResponse,
 } from "./extraction-schema";
 
 export interface RejectedExtractedRule {
+  agent: string;
   quote: string;
   rule: ExtractedRule["rule"];
   reason: string;
@@ -20,30 +22,61 @@ function normalizeLineEndings(text: string): string {
 }
 
 /**
- * Verifies every extracted rule's quote is a verbatim substring of the source text.
- * Any rule whose quote is absent from the source text is rejected.
+ * Verifies every extracted rule belongs to one of the submitted agents and that
+ * its quote appears verbatim inside THAT agent's own instructions (never another agent's).
  */
 export function verifyExtractedQuotes(
-  sourceText: string,
+  agents: readonly AgentInstructionInput[],
   extraction: ExtractionResponse,
 ): QuoteCheckResult {
-  const normalizedSource = normalizeLineEndings(sourceText);
+  const instructionsByAgent = new Map<string, string>();
+  for (const agent of agents) {
+    instructionsByAgent.set(
+      agent.name.trim(),
+      normalizeLineEndings(agent.instructions),
+    );
+  }
+
   const accepted: ExtractedRule[] = [];
   const rejected: RejectedExtractedRule[] = [];
 
   for (const item of extraction.rules) {
-    const normalizedQuote = normalizeLineEndings(item.quote);
-    if (
-      normalizedQuote.length > 0 &&
-      normalizedSource.includes(normalizedQuote)
-    ) {
-      accepted.push(item);
-    } else {
+    const agentName = item.agent.trim();
+    const agentText = instructionsByAgent.get(agentName);
+    if (agentText === undefined) {
       rejected.push({
+        agent: agentName,
         quote: item.quote,
         rule: item.rule,
         reason:
-          "Rejected because the quote does not appear verbatim in the pasted instructions.",
+          "Rejected because the rule's agent does not match any provided agent name.",
+      });
+      continue;
+    }
+
+    const normalizedQuote = normalizeLineEndings(item.quote);
+    if (normalizedQuote.length > 0 && agentText.includes(normalizedQuote)) {
+      accepted.push({
+        ...item,
+        agent: agentName,
+        rule: {
+          ...item.rule,
+          source: agentName,
+        },
+        readings: item.readings.map((reading) => ({
+          ...reading,
+          rule: {
+            ...reading.rule,
+            source: agentName,
+          },
+        })),
+      });
+    } else {
+      rejected.push({
+        agent: agentName,
+        quote: item.quote,
+        rule: item.rule,
+        reason: `Rejected because the quote does not appear verbatim in ${agentName}'s instructions.`,
       });
     }
   }

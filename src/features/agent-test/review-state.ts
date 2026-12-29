@@ -3,6 +3,7 @@ import type { GiveawayRule } from "@/engine/rules";
 
 export interface ReviewableRule {
   key: string;
+  agent: string;
   quote: string;
   rule: GiveawayRule;
   readings: RuleReading[];
@@ -14,7 +15,8 @@ export function toReviewableRules(
   extracted: readonly ExtractedRule[],
 ): ReviewableRule[] {
   return extracted.map((item, idx) => ({
-    key: `${item.rule.id}-${idx}`,
+    key: `${item.agent}-${item.rule.id}-${idx}`,
+    agent: item.agent,
     quote: item.quote,
     rule: item.rule,
     readings: item.readings,

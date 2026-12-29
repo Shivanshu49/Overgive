@@ -9,6 +9,7 @@ describe("Stage 3.4 confirmation gate", () => {
   it("blocks search whenever any extracted rule is unconfirmed", () => {
     const items = toReviewableRules([
       {
+        agent: "PROMO",
         quote: "Give 100 discount on orders.",
         rule: {
           id: "PROMO_1",
@@ -22,6 +23,7 @@ describe("Stage 3.4 confirmation gate", () => {
         readings: [],
       },
       {
+        agent: "LATE_DELIVERY",
         quote: "Refund 100 if late.",
         rule: {
           id: "LATE_1",
@@ -35,6 +37,9 @@ describe("Stage 3.4 confirmation gate", () => {
         readings: [],
       },
     ]);
+
+    expect(items[0]?.agent).toBe("PROMO");
+    expect(items[1]?.agent).toBe("LATE_DELIVERY");
 
     expect(countUnconfirmedRules(items)).toBe(2);
     expect(canRunSearchWithReviews(items)).toBe(false);

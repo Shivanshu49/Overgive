@@ -64,7 +64,14 @@ export function scoreExtractionCase(
   testCase: ExtractionTestCase,
   actual: ExtractionResponse,
 ): FieldScoreSummary {
-  const checked = verifyExtractedQuotes(testCase.instructions, actual);
+  const uniqueAgents = Array.from(
+    new Set(actual.rules.map((r) => r.agent.trim()).filter((a) => a.length > 0)),
+  );
+  const agents =
+    uniqueAgents.length > 0
+      ? uniqueAgents.map((name) => ({ name, instructions: testCase.instructions }))
+      : [{ name: "DEFAULT", instructions: testCase.instructions }];
+  const checked = verifyExtractedQuotes(agents, actual);
   const details: string[] = [];
   let correctFields = 0;
   let wrongFields = 0;

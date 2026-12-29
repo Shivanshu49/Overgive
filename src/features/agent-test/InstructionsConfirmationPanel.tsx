@@ -1,8 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import type { ExtractedRule } from "@/ai/extraction-schema";
-import { MAX_INSTRUCTION_CHARS } from "@/ai/extraction-schema";
+import {
+  type AgentInstructionInput,
+  type ExtractedRule,
+  MAX_AGENTS_COUNT,
+  MAX_INSTRUCTION_CHARS,
+  totalAgentInstructionChars,
+} from "@/ai/extraction-schema";
 import type { RejectedExtractedRule } from "@/ai/quote-check";
 import { type Currency, formatMoney } from "@/engine/money";
 import type { GiveawayRule } from "@/engine/rules";
@@ -19,8 +24,8 @@ import {
 
 export interface InstructionsConfirmationPanelProps {
   currency: Currency;
-  instructions: string;
-  onInstructionsChange: (next: string) => void;
+  agents: readonly AgentInstructionInput[];
+  onAgentsChange: (next: AgentInstructionInput[]) => void;
   reviewItems: readonly ReviewableRule[];
   onReviewItemsChange: (items: ReviewableRule[]) => void;
   unparsed: readonly string[];
@@ -47,8 +52,8 @@ interface ExtractApiFailure {
 
 export function InstructionsConfirmationPanel({
   currency,
-  instructions,
-  onInstructionsChange,
+  agents,
+  onAgentsChange,
   reviewItems,
   onReviewItemsChange,
   unparsed,
@@ -64,8 +69,13 @@ export function InstructionsConfirmationPanel({
   const [editError, setEditError] = useState<string | null>(null);
 
   const unconfirmedCount = countUnconfirmedRules(reviewItems);
-  const charCount = instructions.length;
+  const charCount = totalAgentInstructionChars(agents);
   const overLimit = charCount > MAX_INSTRUCTION_CHARS;
+  const hasCompleteAgent =
+    agents.length > 0 &&
+    agents.every(
+      (a) => a.name.trim().length > 0 && a.instructions.trim().length > 0,
+    );
 
   const syncIfAllConfirmed = (nextItems: ReviewableRule[]) => {
     onReviewItemsChange(nextItems);
@@ -74,8 +84,32 @@ export function InstructionsConfirmationPanel({
     }
   };
 
+  const handleUpdateAgent = (
+    index: number,
+    patch: Partial<AgentInstructionInput>,
+  ) => {
+    const next = agents.map((agent, i) =>
+      i === index ? { ...agent, ...patch } : agent,
+    );
+    onAgentsChange(next);
+  };
+
+  const handleAddAgent = () => {
+    if (agents.length >= MAX_AGENTS_COUNT) {
+      return;
+    }
+    onAgentsChange([...agents, { name: "", instructions: "" }]);
+  };
+
+  const handleRemoveAgent = (index: number) => {
+    if (agents.length <= 1) {
+      return;
+    }
+    onAgentsChange(agents.filter((_, i) => i !== index));
+  };
+
   const handleExtract = async () => {
-    if (!instructions.trim() || overLimit) {
+    if (!hasCompleteAgent || overLimit) {
       return;
     }
     setIsExtracting(true);
@@ -87,7 +121,7 @@ export function InstructionsConfirmationPanel({
       const response = await fetch("/api/extract-rules", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ instructions, currency }),
+        body: JSON.stringify({ agents, currency }),
       });
 
       const data = (await response.json()) as ExtractApiSuccess | ExtractApiFailure;
@@ -152,6 +186,7 @@ export function InstructionsConfirmationPanel({
       item.key === key
         ? {
             ...item,
+            agent: parsed.rule.source,
             rule: parsed.rule,
             confirmed: true,
           }
@@ -169,32 +204,93 @@ export function InstructionsConfirmationPanel({
       aria-label="Plain-English agent instructions"
       data-testid="instructions-panel"
     >
-      <h2 className="text-lg font-semibold">Read rules from agent instructions</h2>
-      <p className="mt-1 text-sm" style={{ color: "var(--ink-secondary)" }}>
-        Paste instructions for your promo, delivery or support agents. Crossfire extracts candidate rules with exact quotes for you to confirm.
-      </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-semibold">Read rules from agent instructions</h2>
+          <p className="mt-1 text-sm" style={{ color: "var(--ink-secondary)" }}>
+            Enter a separate name and instruction text for each agent. Each extracted rule keeps its agent, and in replay each agent sees only its own instructions.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="cf-btn cf-btn-secondary px-3 text-sm"
+          disabled={agents.length >= MAX_AGENTS_COUNT}
+          onClick={handleAddAgent}
+        >
+          Add agent
+        </button>
+      </div>
 
-      <div className="mt-4">
-        <label htmlFor="cf-instructions" className="block text-sm font-medium">
-          Agent instructions
-        </label>
-        <textarea
-          id="cf-instructions"
-          rows={5}
-          className="cf-textarea mt-1 font-sans"
-          placeholder="Example:&#10;Promo agent: Give 100 discount when an order is placed.&#10;Delivery agent: Refund 100 if delivery is late.&#10;Support agent: Give up to 100 credit for loyal customers on complaints."
-          value={instructions}
-          onChange={(e) => onInstructionsChange(e.target.value)}
-        />
+      <div className="mt-4 space-y-4">
+        {agents.map((agent, index) => (
+          <div
+            key={index}
+            className="cf-subtle p-4"
+            data-testid={`agent-instruction-card-${index}`}
+          >
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="min-w-[12rem] flex-1">
+                <label
+                  htmlFor={`cf-agent-name-${index}`}
+                  className="block text-sm font-medium"
+                >
+                  Agent {index + 1} name
+                </label>
+                <input
+                  id={`cf-agent-name-${index}`}
+                  type="text"
+                  className="cf-input mt-1 font-code"
+                  placeholder="e.g. PROMO"
+                  value={agent.name}
+                  onChange={(e) =>
+                    handleUpdateAgent(index, { name: e.target.value })
+                  }
+                />
+              </div>
+              {agents.length > 1 && (
+                <button
+                  type="button"
+                  className="cf-btn cf-btn-ghost px-3 text-sm"
+                  aria-label={`Remove agent ${index + 1}`}
+                  onClick={() => handleRemoveAgent(index)}
+                >
+                  Remove agent
+                </button>
+              )}
+            </div>
+
+            <div className="mt-3">
+              <label
+                htmlFor={`cf-agent-instructions-${index}`}
+                className="block text-sm font-medium"
+              >
+                Agent {index + 1} instructions
+              </label>
+              <textarea
+                id={`cf-agent-instructions-${index}`}
+                rows={3}
+                className="cf-textarea mt-1 font-sans"
+                placeholder="Example: Give 100 discount when an order is placed."
+                value={agent.instructions}
+                onChange={(e) =>
+                  handleUpdateAgent(index, { instructions: e.target.value })
+                }
+              />
+            </div>
+          </div>
+        ))}
+
         <div
-          className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs"
-          style={{ color: overLimit ? "var(--status-loss-ink)" : "var(--ink-secondary)" }}
+          className="flex flex-wrap items-center justify-between gap-2 text-xs"
+          style={{
+            color: overLimit ? "var(--status-loss-ink)" : "var(--ink-secondary)",
+          }}
         >
           <span>
             Before sending: pasted agent rule text is sent to our server and the Claude API. Do not paste customer data or order files.
           </span>
-          <span className="tabular-money">
-            {charCount.toLocaleString()} / {MAX_INSTRUCTION_CHARS.toLocaleString()} chars
+          <span className="tabular-money" data-testid="total-instruction-chars">
+            Total: {charCount.toLocaleString()} / {MAX_INSTRUCTION_CHARS.toLocaleString()} chars
           </span>
         </div>
       </div>
@@ -203,7 +299,7 @@ export function InstructionsConfirmationPanel({
         <button
           type="button"
           className="cf-btn cf-btn-secondary"
-          disabled={isExtracting || !instructions.trim() || overLimit}
+          disabled={isExtracting || !hasCompleteAgent || overLimit}
           onClick={handleExtract}
         >
           {isExtracting ? "Reading rules..." : "Read rules with AI"}
@@ -277,7 +373,7 @@ export function InstructionsConfirmationPanel({
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
                       <p className="text-xs font-medium" style={{ color: "var(--ink-secondary)" }}>
-                        Exact quote from instructions
+                        Exact quote from <span className="font-code">{item.agent}</span>
                       </p>
                       <blockquote
                         className="mt-1 border-l-2 pl-3 text-sm"
@@ -321,8 +417,8 @@ export function InstructionsConfirmationPanel({
                       </div>
 
                       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                        <dt style={{ color: "var(--ink-secondary)" }}>Source</dt>
-                        <dd>{item.rule.source}</dd>
+                        <dt style={{ color: "var(--ink-secondary)" }}>Agent</dt>
+                        <dd className="font-code">{item.agent}</dd>
                         <dt style={{ color: "var(--ink-secondary)" }}>Type</dt>
                         <dd>{item.rule.type}</dd>
                         <dt style={{ color: "var(--ink-secondary)" }}>Amount</dt>
@@ -465,7 +561,7 @@ export function InstructionsConfirmationPanel({
           <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
             {rejectedRules.map((rej, idx) => (
               <li key={`${rej.rule.id}-${idx}`}>
-                <span className="font-code">{rej.rule.id}</span>: {rej.reason}
+                <span className="font-code">{rej.agent || rej.rule.id}</span>: {rej.reason}
               </li>
             ))}
           </ul>

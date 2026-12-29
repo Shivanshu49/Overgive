@@ -11,6 +11,7 @@ import { createMemoryRateLimiter } from "@/ai/rate-limit";
 const VALID_AI_JSON = JSON.stringify({
   rules: [
     {
+      agent: "PROMO",
       quote: "Offer 100 promo discount on orders.",
       rule: {
         id: "PROMO_1",
@@ -34,10 +35,16 @@ function makeProvider(
 }
 
 describe("Stage 3.2 /api/extract-rules security and reliability", () => {
-  it("enforces the 10,000-character input limit", async () => {
+  it("enforces the combined 10,000-character input limit across agents", async () => {
     const logs: SafeRouteAuditEntry[] = [];
     const res = await handleExtractRulesRequest(
-      { instructions: "x".repeat(10_001), currency: "INR" },
+      {
+        agents: [
+          { name: "PROMO", instructions: "x".repeat(5_500) },
+          { name: "SUPPORT", instructions: "y".repeat(4_501) },
+        ],
+        currency: "INR",
+      },
       "203.0.113.10",
       {
         rateLimiter: createMemoryRateLimiter(),
@@ -53,7 +60,12 @@ describe("Stage 3.2 /api/extract-rules security and reliability", () => {
 
   it("handles provider timeout with HTTP 504 and hides internal details", async () => {
     const res = await handleExtractRulesRequest(
-      { instructions: "Offer 100 promo discount on orders.", currency: "INR" },
+      {
+        agents: [
+          { name: "PROMO", instructions: "Offer 100 promo discount on orders." },
+        ],
+        currency: "INR",
+      },
       "203.0.113.11",
       {
         rateLimiter: createMemoryRateLimiter(),
@@ -74,7 +86,10 @@ describe("Stage 3.2 /api/extract-rules security and reliability", () => {
 
   it("rejects bad JSON and invalid schema output from AI with HTTP 502", async () => {
     const badJsonRes = await handleExtractRulesRequest(
-      { instructions: "Offer 100 promo discount.", currency: "INR" },
+      {
+        agents: [{ name: "PROMO", instructions: "Offer 100 promo discount." }],
+        currency: "INR",
+      },
       "203.0.113.12",
       {
         rateLimiter: createMemoryRateLimiter(),
@@ -86,12 +101,15 @@ describe("Stage 3.2 /api/extract-rules security and reliability", () => {
     expect(badJsonRes.body.ok).toBe(false);
 
     const badSchemaRes = await handleExtractRulesRequest(
-      { instructions: "Offer 100 promo discount.", currency: "INR" },
+      {
+        agents: [{ name: "PROMO", instructions: "Offer 100 promo discount." }],
+        currency: "INR",
+      },
       "203.0.113.12",
       {
         rateLimiter: createMemoryRateLimiter(),
         provider: makeProvider(async () => ({
-          text: JSON.stringify({ rules: [{ quote: "", rule: { id: "" } }], unparsed: [] }),
+          text: JSON.stringify({ rules: [{ agent: "", quote: "", rule: { id: "" } }], unparsed: [] }),
           tokenCount: 25,
         })),
         logger: () => {},
@@ -104,39 +122,41 @@ describe("Stage 3.2 /api/extract-rules security and reliability", () => {
   it("enforces both per-IP and global daily rate limits with HTTP 429 and Retry-After", async () => {
     const limiter = createMemoryRateLimiter({ perIpPerMinute: 2, dailyTotal: 3 });
     const provider = makeProvider(async () => ({ text: VALID_AI_JSON, tokenCount: 40 }));
+    const payload = {
+      agents: [{ name: "PROMO", instructions: "Offer 100 promo discount on orders." }],
+      currency: "INR",
+    };
 
-    // IP A: 2 allowed, 3rd blocked by IP_LIMIT
-    const r1 = await handleExtractRulesRequest(
-      { instructions: "Offer 100 promo discount on orders.", currency: "INR" },
-      "198.51.100.1",
-      { rateLimiter: limiter, provider, logger: () => {} },
-    );
-    const r2 = await handleExtractRulesRequest(
-      { instructions: "Offer 100 promo discount on orders.", currency: "INR" },
-      "198.51.100.1",
-      { rateLimiter: limiter, provider, logger: () => {} },
-    );
-    const r3 = await handleExtractRulesRequest(
-      { instructions: "Offer 100 promo discount on orders.", currency: "INR" },
-      "198.51.100.1",
-      { rateLimiter: limiter, provider, logger: () => {} },
-    );
+    const r1 = await handleExtractRulesRequest(payload, "198.51.100.1", {
+      rateLimiter: limiter,
+      provider,
+      logger: () => {},
+    });
+    const r2 = await handleExtractRulesRequest(payload, "198.51.100.1", {
+      rateLimiter: limiter,
+      provider,
+      logger: () => {},
+    });
+    const r3 = await handleExtractRulesRequest(payload, "198.51.100.1", {
+      rateLimiter: limiter,
+      provider,
+      logger: () => {},
+    });
     expect(r1.status).toBe(200);
     expect(r2.status).toBe(200);
     expect(r3.status).toBe(429);
     expect(r3.headers?.["Retry-After"]).toBeTruthy();
 
-    // IP B: 1 allowed (global count hits 3), next blocked by DAILY_LIMIT
-    const r4 = await handleExtractRulesRequest(
-      { instructions: "Offer 100 promo discount on orders.", currency: "INR" },
-      "198.51.100.2",
-      { rateLimiter: limiter, provider, logger: () => {} },
-    );
-    const r5 = await handleExtractRulesRequest(
-      { instructions: "Offer 100 promo discount on orders.", currency: "INR" },
-      "198.51.100.2",
-      { rateLimiter: limiter, provider, logger: () => {} },
-    );
+    const r4 = await handleExtractRulesRequest(payload, "198.51.100.2", {
+      rateLimiter: limiter,
+      provider,
+      logger: () => {},
+    });
+    const r5 = await handleExtractRulesRequest(payload, "198.51.100.2", {
+      rateLimiter: limiter,
+      provider,
+      logger: () => {},
+    });
     expect(r4.status).toBe(200);
     expect(r5.status).toBe(429);
     if (!r5.body.ok) {
@@ -149,7 +169,10 @@ describe("Stage 3.2 /api/extract-rules security and reliability", () => {
     const secretRuleText = "TOP_SECRET_PROMO_RULE_TEXT_DO_NOT_LOG";
 
     const unconfigured = await handleExtractRulesRequest(
-      { instructions: secretRuleText, currency: "INR" },
+      {
+        agents: [{ name: "PROMO", instructions: secretRuleText }],
+        currency: "INR",
+      },
       "198.51.100.9",
       {
         rateLimiter: createMemoryRateLimiter(),

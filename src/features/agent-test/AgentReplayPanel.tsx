@@ -1,6 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import {
+  type AgentInstructionInput,
+  MAX_INSTRUCTION_CHARS,
+  totalAgentInstructionChars,
+} from "@/ai/extraction-schema";
 import type { FakeShopToolCallRecord } from "@/ai/fake-shop";
 import { type Currency, formatMoney } from "@/engine/money";
 import type { SearchMatch } from "@/engine/search";
@@ -35,7 +40,7 @@ export interface AgentReplayPanelProps {
   price: number;
   cost: number;
   floor: number;
-  instructions: string;
+  agents: readonly AgentInstructionInput[];
   targetPath: SearchMatch | null;
   recordedExample?: RecordedExampleReplay | null;
 }
@@ -56,7 +61,7 @@ export function AgentReplayPanel({
   price,
   cost,
   floor,
-  instructions,
+  agents,
   targetPath,
   recordedExample = null,
 }: AgentReplayPanelProps) {
@@ -66,17 +71,35 @@ export function AgentReplayPanel({
   const [replayError, setReplayError] = useState<string | null>(null);
   const [showRecorded, setShowRecorded] = useState(Boolean(recordedExample));
 
+  const validAgents = useMemo(
+    () =>
+      agents.filter(
+        (a) => a.name.trim().length > 0 && a.instructions.trim().length > 0,
+      ),
+    [agents],
+  );
+  const totalChars = totalAgentInstructionChars(validAgents);
+
   const costEstimate = useMemo(
     () =>
       estimateReplayCost({
-        instructionChars: instructions.length,
+        instructionChars: totalChars,
         stepCount: targetPath?.steps.length ?? 3,
         runs: runsCount,
       }),
-    [instructions.length, targetPath?.steps.length, runsCount],
+    [totalChars, targetPath?.steps.length, runsCount],
   );
 
-  const canRunLive = Boolean(instructions.trim() && targetPath && targetPath.steps.length > 0);
+  const canRunLive = useMemo(() => {
+    if (!targetPath || targetPath.steps.length === 0 || validAgents.length === 0) {
+      return false;
+    }
+    if (totalChars > MAX_INSTRUCTION_CHARS) {
+      return false;
+    }
+    const agentNames = new Set(validAgents.map((a) => a.name.trim()));
+    return targetPath.steps.every((step) => agentNames.has(step.source));
+  }, [targetPath, validAgents, totalChars]);
 
   const handleRunLiveReplay = async () => {
     if (!canRunLive || !targetPath) {
@@ -91,7 +114,10 @@ export function AgentReplayPanel({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          instructions,
+          agents: validAgents.map((a) => ({
+            name: a.name.trim(),
+            instructions: a.instructions.trim(),
+          })),
           currency,
           price,
           cost,
