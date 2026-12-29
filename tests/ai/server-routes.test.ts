@@ -1,15 +1,23 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_AI_TIMEOUT_MS } from "@/ai/claude-provider";
 import { handleExtractRulesRequest } from "@/ai/extract-rules";
-import { createMemoryRateLimiter, extractClientIp } from "@/ai/rate-limit";
+import {
+  DEFAULT_PER_IP_PER_MINUTE,
+  createMemoryRateLimiter,
+  extractClientIp,
+} from "@/ai/rate-limit";
 import {
   MAX_REQUEST_BODY_BYTES,
   readJsonBodyWithLimit,
 } from "@/ai/read-json-body";
 import {
+  DEFAULT_REPLAY_RUNS,
   REPLAY_RUN_DEADLINE_MS,
   createFakeReplayProvider,
   handleReplayAgentsRequest,
 } from "@/ai/replay";
+import { maxDuration as extractMaxDuration } from "@/app/api/extract-rules/route";
+import { maxDuration as replayMaxDuration } from "@/app/api/replay-agents/route";
 import type { GiveawayRule } from "@/engine/rules";
 
 const RULE: GiveawayRule = {
@@ -255,5 +263,59 @@ describe("Fix 6: server route hardening and single-run replay", () => {
     // Off Vercel, still never trust cf-connecting-ip or x-forwarded-for
     vi.stubEnv("VERCEL", "");
     expect(extractClientIp(noRealIp)).toBe("127.0.0.1");
+  });
+
+  it("sets route maxDuration above the 50-second replay deadline and permits a normal 10-run batch per IP", async () => {
+    expect(replayMaxDuration).toBe(60);
+    expect(replayMaxDuration).toBeGreaterThan(REPLAY_RUN_DEADLINE_MS / 1000);
+    expect(extractMaxDuration).toBeGreaterThan(DEFAULT_AI_TIMEOUT_MS / 1000);
+    expect(DEFAULT_PER_IP_PER_MINUTE).toBeGreaterThanOrEqual(
+      DEFAULT_REPLAY_RUNS + 1,
+    );
+
+    // One rule extraction + one full batch of 10 replay runs from the same IP in one minute
+    const defaultLimiter = createMemoryRateLimiter();
+    const ip = "198.51.100.88";
+
+    const extractRes = await handleExtractRulesRequest(EXTRACT_BODY, ip, {
+      rateLimiter: defaultLimiter,
+      provider: {
+        source: "fake",
+        isConfigured: () => true,
+        async extract() {
+          return {
+            tokenCount: 20,
+            text: JSON.stringify({
+              rules: [
+                {
+                  agent: "PROMO",
+                  quote: "Give 100 discount on ORDER_PLACED.",
+                  rule: RULE,
+                  readings: [],
+                },
+              ],
+              unparsed: [],
+            }),
+          };
+        },
+      },
+      logger: () => {},
+    });
+    expect(extractRes.status).toBe(200);
+
+    for (let runNumber = 1; runNumber <= DEFAULT_REPLAY_RUNS; runNumber += 1) {
+      const res = await handleReplayAgentsRequest(
+        { ...SINGLE_REPLAY_BODY, runNumber },
+        ip,
+        {
+          rateLimiter: defaultLimiter,
+          provider: createFakeReplayProvider(),
+          logger: () => {},
+        },
+      );
+      expect(res.status, `Run ${runNumber} of 10 should not be rate limited`).toBe(
+        200,
+      );
+    }
   });
 });

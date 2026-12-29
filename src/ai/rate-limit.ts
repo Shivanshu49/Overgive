@@ -2,6 +2,9 @@ import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { isFakeAiEnabled } from "./claude-provider";
 
+export const DEFAULT_PER_IP_PER_MINUTE = 20;
+export const DEFAULT_DAILY_TOTAL = 200;
+
 export interface RateLimitResult {
   allowed: boolean;
   reason?: "IP_LIMIT" | "DAILY_LIMIT" | "NOT_CONFIGURED";
@@ -29,8 +32,8 @@ export function createMemoryRateLimiter(config?: {
   dailyTotal?: number;
   now?: () => number;
 }): RateLimiter {
-  const perIpLimit = config?.perIpPerMinute ?? 10;
-  const dailyLimit = config?.dailyTotal ?? 200;
+  const perIpLimit = config?.perIpPerMinute ?? DEFAULT_PER_IP_PER_MINUTE;
+  const dailyLimit = config?.dailyTotal ?? DEFAULT_DAILY_TOTAL;
   const nowFn = config?.now ?? (() => Date.now());
 
   const ipWindows = new Map<string, { count: number; resetAt: number }>();
@@ -93,11 +96,11 @@ export function getServerRateLimiter(): RateLimiter {
       const redis = new Redis({ url, token });
       const perIpLimit = readPositiveInt(
         process.env.RATE_LIMIT_PER_IP_PER_MINUTE,
-        10,
+        DEFAULT_PER_IP_PER_MINUTE,
       );
       const dailyLimit = readPositiveInt(
         process.env.RATE_LIMIT_DAILY_TOTAL,
-        200,
+        DEFAULT_DAILY_TOTAL,
       );
 
       const ipLimiter = new Ratelimit({

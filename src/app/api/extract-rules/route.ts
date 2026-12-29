@@ -7,6 +7,7 @@ import { readJsonBodyWithLimit } from "@/ai/read-json-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 40;
 
 export async function POST(request: Request): Promise<NextResponse> {
   const startedAt = Date.now();
