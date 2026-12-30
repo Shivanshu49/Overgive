@@ -1,7 +1,7 @@
 # Progress
 
-**Branch:** `build/full`
-**Current stage:** 5 (`stages/STAGE-5-BENCHMARK-AND-LAUNCH.md`) — build complete (external items WAITING FOR USER)
+**Branch:** `fix/pre-submit` (branched from `master` after `build/full` and `docs/readme`)
+**Current stage:** 5 (`stages/STAGE-5-BENCHMARK-AND-LAUNCH.md`) — pre-submit fixes complete (external items WAITING FOR USER)
 **Next task:** None (see WAITING FOR USER items below)
 
 ## Stage gates
@@ -65,6 +65,15 @@ Do not write owner names or customer data here.
   6. Server route hardening: Claude config checked before consuming rate-limit quota, HTTP 503 on rate-limit store error with zero AI calls, streaming 64 KB real-byte body limit (HTTP 413), Vercel `x-real-ip` only (no `cf-connecting-ip`), and single-run replay per request (50-second deadline) with sequential browser runs, progress, cancel and preserved partial results (`ffb65a6`).
   7. Refund `maxUses` 2 and 3 tests (verified mutation failure), SUT-free property test filter + awaited `fast-check` v5 assertions, `tsx` added to `devDependencies`, and explicit open-set caveat above the benchmark table (`5de0951`).
 
+### Pre-submit fixes (`fix/pre-submit`, 2026-12-30)
+- **Status:** Complete (4 tasks implemented via TDD with one local commit per task on `fix/pre-submit`, D-42 to D-44). `fixtures/` untouched.
+- **Completed:**
+  1. **Event timing (`9c5b96e`):** Added optional `eventPhases` (`"at_checkout"` | `"after_checkout"`) to rules, loss-path search, readings, independent brute-force oracle, `FakeShop`, live replay, and rule form (`ORDER_PLACED` at checkout; `DELIVERED_LATE` and `COMPLAINT` after checkout; user-selectable for custom events). Blocked at-checkout rules after any after-checkout rule runs. Updated sample path and Example run to `PROMO -> LATE_DELIVERY -> SUPPORT` (`₹150.00 -> ₹50.00 -> -₹50.00`).
+  2. **Result first (`41c033a`):** Updated `/agent-test/sample` to display `"Each agent followed its rule. Together they lost ₹50.00."`, the 3 steps, and the suggested `₹150.00` budget at the top, with instructions, rules, and settings below in a closed `"Edit this test"` section. Kept the normal top-down order on `/agent-test`. Verified visible without scrolling at `1280x800` and `375x812`.
+  3. **"Up to" amounts (`2ccf04b`):** Added optional `upTo` boolean flag to `RuleSchema`, `RuleForm`, `InstructionsConfirmationPanel`, AI extraction prompt and fake extractor, and `FakeShop`. Search uses the maximum amount; replay accepts any integer minor amount from `1` to the maximum and still flags any higher amount as `RULE_BROKEN`.
+  4. **Docs and screenshots:** Retook all 5 README screenshots at `1440x900` (demo data only, 68.4–114.7 KB each) and updated `docs/03-DATA-FORMAT.md`, `docs/04-ENGINE-RULES.md`, `docs/08-DECISIONS.md` (D-42 to D-44), and `PROGRESS.md`.
+- **Verification:** `npm run check` (40 test files / 163 tests including 600-run brute-force property test with random event phases, TypeScript, ESLint, production build) and `npm run test:e2e` (13 Playwright browser tests) passed.
+
 ## Log
 | Date | Task | Status | Result | Check output |
 |---|---|---|---|---|
@@ -112,3 +121,7 @@ Do not write owner names or customer data here.
 | 2026-12-29 | 5.9 | DONE | Plain-English `README.md` with problem, example, setup, method, measured vs pending results, honest limits and similar tools | `npm run check` passed (119 tests) |
 | 2026-12-29 | 5.10 | WAITING FOR USER | Prepared release guide (`docs/RELEASE-CHECKLIST.md`) and rollback steps (`docs/ROLLBACK.md`); production deploy & live private/phone verification require explicit user approval | `npm run check` (119 tests) and `npm run test:e2e` (11 tests) passed |
 | 2026-12-29 | 5.11 | WAITING FOR USER | Prepared 2-minute spoken demo video script (`docs/DEMO-VIDEO-SCRIPT.md`); video recording requires user | `npm run check` (119 tests) and `npm run test:e2e` (11 tests) passed |
+| 2026-12-30 | Pre-submit 1 | DONE | Optional event timing phases (`at_checkout`/`after_checkout`), checkout-first search & replay, independent brute-force update, `PROMO -> LATE_DELIVERY -> SUPPORT` sample order (D-42) | `npm run check` (157 tests) and `npm run test:e2e` (12 tests) passed |
+| 2026-12-30 | Pre-submit 2 | DONE | Result-first `/agent-test/sample` layout with closed "Edit this test" section; normal order kept on `/agent-test`; verified without scrolling at 1280x800 and 375x812 (D-43) | `npm run check` (157 tests) and `npm run test:e2e` (13 tests) passed |
+| 2026-12-30 | Pre-submit 3 | DONE | Optional `upTo` rule flag in schema, form, AI extraction and `FakeShop` (search uses max; replay accepts `1..max`; higher is `RULE_BROKEN`) (D-44) | `npm run check` (163 tests) and `npm run test:e2e` (13 tests) passed |
+| 2026-12-30 | Pre-submit 4 | DONE | Retook all 5 README screenshots at 1440x900; updated `docs/03-DATA-FORMAT.md`, `docs/04-ENGINE-RULES.md`, `docs/08-DECISIONS.md`, and `PROGRESS.md` | `npm run check` (163 tests) and `npm run test:e2e` (13 tests) passed |
