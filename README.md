@@ -1,100 +1,127 @@
-# Overgive
+<div align="center">
+  <img src="docs/images/logo.svg" alt="Overgive logo" width="72" height="72" />
 
-**Find where your AI agents give away too much, together.**
+  <h1>Overgive</h1>
 
-Overgive tests AI agents for online shops before launch. It finds how separate agents that each obey their own rules can combine to lose money on one order. It also reads past order CSV files in your browser to show where discounts, refunds and used credits already combined below your profit limit.
+  <p>Find where your AI agents give away too much, together.</p>
 
-## The problem
+  <p>
+    <a href="https://github.com/Shivanshu49/Overgive/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Shivanshu49/Overgive/ci.yml?branch=master&label=CI" alt="CI status" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f5c5c" alt="MIT License" /></a>
+    <img src="https://img.shields.io/badge/node-22%2B-0f5c5c" alt="Node.js 22 or newer" />
+    <img src="https://img.shields.io/badge/TypeScript-5.9-0f5c5c" alt="TypeScript 5.9" />
+  </p>
 
-An online shop often runs separate agents or policies for promo discounts, late-delivery refunds and support credits. Each rule looks acceptable on its own. Together they can cost more than the profit on the order.
+  <p>
+    <a href="#why-overgive">Why Overgive</a> |
+    <a href="#quick-start">Quick start</a> |
+    <a href="#features">Features</a> |
+    <a href="#screenshots">Screenshots</a> |
+    <a href="#how-it-works">How it works</a> |
+    <a href="#contributing">Contributing</a>
+  </p>
+</div>
 
-Worked example:
+![Overgive pre-launch loss path showing three valid giveaway rules combining into a ₹50.00 loss](docs/images/hero-loss-path.png)
 
-- List price is ₹1,000.00 and product cost is ₹750.00. Profit before giveaways is ₹250.00.
-- Promo discount gives ₹100.00.
-- Late-delivery refund gives ₹100.00.
-- Support credit gives ₹100.00.
-- Total giveaways equal ₹300.00. Final profit is -₹50.00.
+## Why Overgive
 
-No single rule caused the loss. The three rules combined to cause it.
+Each AI agent follows its own rule, but together the discount, refund and credit can give away more than the shop approved.
 
-## How Overgive works
+| Item | Amount |
+| --- | ---: |
+| List price minus product cost (₹1,000.00 minus ₹750.00) | ₹250.00 |
+| Promo discount | -₹100.00 |
+| Late-delivery refund | -₹100.00 |
+| Support credit used | -₹100.00 |
+| Final profit on the order | -₹50.00 loss |
 
-Overgive uses one pure TypeScript engine (`src/engine/`) for both parts. All money values are exact integer minor units (paise or cents). The engine has no network, clock, random or AI calls. AI never decides whether a leak exists. The engine decides.
+No single rule caused this loss. The three valid rules combined on one order to cause it.
 
-1. Pre-launch agent test (`/agent-test` and `/agent-test/sample`):
-   - Enter a separate name and instruction text for each agent (up to 10,000 characters total; optional extraction sent to our server and the Claude API) or enter rules directly in the form.
-   - Each extracted rule keeps its agent. Overgive rejects any extracted rule whose quote does not appear verbatim in that agent's own instructions.
-   - Confirm, edit or remove every extracted rule before the search can run.
-   - For unclear rules, Overgive runs the search under each reading and reports whether the threshold is crossed in all readings or only some.
-   - Breadth-first search checks all permitted rule combinations up to `maxSteps` (default 6) and 200,000 states in a Web Worker. It returns the shortest path and the largest path.
-   - Shared limit calculation reserves full amounts (`amount * maxUses`) for must-be-paid rules (refunds by default) and suggests one shared per-order budget for limited rules.
-   - Agent replay gives each agent only its own instructions, its event and needed order facts in an in-memory fake shop with no payment keys. Every tool call is checked against confirmed rules (`type`, `event`, `minPrice`, `amount`, `maxUses`, `blockedBy`). Each run is reported as `COMBINED_LEAK`, `RULE_BROKEN` (priority over leaks), `NEEDS_REVIEW`, `OTHER_LEAK`, `NO_LEAK` or `FAILED`. The server executes one run per request with a 50-second deadline while the browser starts `N` runs sequentially with live progress, cancel and preserved partial results. "Leak occurred in X of N runs" counts only `COMBINED_LEAK`, and all other counts are shown. Handwritten and fake-provider runs are labeled "Example run" using the server's explicit `resultSource`.
-2. Past-order leak report (`/leak-report`):
-   - Load `orders.csv` and `giveaways.csv` (up to 5 MB and 50,000 rows per file) or click "Load sample data".
-   - All CSV parsing and classification run in a browser Web Worker in memory only. Your files stay in the browser and are never uploaded, logged or stored in localStorage or IndexedDB.
-   - Invalid rows are never dropped silently. The check screen lists every row problem before you continue with valid rows.
-   - Orders marked `NEEDS_REVIEW` are never added to loss totals.
-   - Any combined-leak source group can open `/agent-test` with only the source names pre-filled via a client-only URL hash fragment. Overgive never guesses amounts or events.
+Overgive is not the only tool around store margin or AI testing, but existing tools leave a gap between separate policies:
+
+- Profit analytics dashboards report margin loss after orders already closed. They do not test agent rules before launch.
+- AI evaluation and red-teaming tools test one prompt or one agent at a time. They miss losses caused when separate agents act on the same order.
+- Commerce promo engines block coupon stacking inside one store system. They do not account for late-delivery refunds or support credits from separate agents.
+- Overgive tests discount, refund and support credit rules together before launch. It suggests one shared per-order budget and reads past order CSV files locally inside your browser.
 
 ## Quick start
 
-Requirements: Node.js 22 or newer and npm.
-
-1. Install dependencies:
-   ```bash
-   npm ci
-   ```
-2. Start the development server:
-   ```bash
-   npm run dev
-   ```
-3. Open `http://localhost:3000`.
-4. Click "Test sample agents" to open the sample loss path and Example run in one click with no AI call.
-5. Click "Check past orders" and then "Load sample data" to see the sample leak report in two clicks.
-
-## Environment variables
-
-Copy `.env.example` to `.env.local` only if you want live Claude API rule extraction, live agent replay, Upstash Redis rate limiting or Sentry error reporting. Never commit `.env` or `.env.local`.
-
-- `ANTHROPIC_API_KEY`: server-only Claude API key.
-- `ANTHROPIC_SPENDING_LIMIT_CONFIRMED`: set to `true` only after you configure a spending limit in the Anthropic console.
-- `ANTHROPIC_MODEL`: Claude model identifier used by server routes and benchmark scripts.
-- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`: Upstash Redis credentials for per-IP (using Vercel's `x-real-ip` on Vercel) and global daily rate limits. Production AI routes check Claude configuration first, fail closed with HTTP 503 if Upstash is absent or unreachable, enforce a 64 KB real-byte body limit (HTTP 413), and reject `OVERGIVE_FAKE_AI` whenever `VERCEL` is set.
-- `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN`: optional Sentry DSNs. Outgoing events are built from a strict allowlist (error type, stack file and line, release and environment only) with session replay and breadcrumbs disabled.
-- `NEXT_PUBLIC_SITE_URL`: public base URL for `sitemap.xml`, `robots.txt` and social metadata.
-
-## Verification commands
-
-Run all static checks, unit tests, property tests and production build:
+Install Node.js 22 or newer and npm before you start.
 
 ```bash
-npm run check
+git clone https://github.com/Shivanshu49/Overgive.git
+cd Overgive
+npm ci
+npm run dev
 ```
 
-Install Playwright Chromium once and run browser end-to-end tests:
+Open `http://localhost:3000`. Select `Test sample agents` to open the sample loss path and Example run in one click with no AI call. Select `Check past orders` and `Load sample data` to open the browser-only sample leak report in two clicks.
 
-```bash
-npx playwright install chromium
-npm run test:e2e
+For optional Claude API extraction, live agent replay, Upstash Redis rate limits, same-origin `NEXT_PUBLIC_SITE_URL` rules and Sentry setup, read [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+
+## Features
+
+- Paste separate instructions for each agent to extract giveaway rules beside verbatim quotes and unparsed lines, or enter rules directly in the form.
+- Confirm, edit or remove every extracted rule before search runs, and compare multiple readings when wording is unclear.
+- Search permitted rule combinations in a browser Web Worker to find the shortest and largest loss paths up to 6 steps and 200,000 states.
+- Compute a suggested shared per-order budget that reserves full amounts for must-be-paid rules and lists normal giveaways reduced by the budget.
+- Replay a loss path across isolated agents in an in-memory fake shop. Non-Claude runs stay labeled Example run.
+- Load `orders.csv` and `giveaways.csv` (up to 5 MB and 50,000 rows each) in a browser Web Worker with zero uploads or silent row drops.
+- Inspect step-by-step calculations for each past order and jump from any combined-leak source group into the rule form with source names pre-filled locally.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/images/feature-start.png" alt="Overgive start screen with worked example" />
+      <p align="center">Start screen with the ₹1,000.00 worked example</p>
+    </td>
+    <td width="50%">
+      <img src="docs/images/feature-confirm-rules.png" alt="Confirm extracted rules beside exact quotes" />
+      <p align="center">Confirm extracted rules beside exact quotes</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/images/feature-shared-limit.png" alt="Suggested shared order budget and reduced giveaways" />
+      <p align="center">Suggested shared budget and affected giveaways</p>
+    </td>
+    <td width="50%">
+      <img src="docs/images/feature-leak-report.png" alt="Browser-only past-order leak report" />
+      <p align="center">Browser-only past-order leak report</p>
+    </td>
+  </tr>
+</table>
+
+## How it works
+
+```mermaid
+flowchart LR
+  A["Agent instructions or rule form"] --> B["Confirm rules and events"]
+  B --> C["Pure TypeScript engine (src/engine/)"]
+  C --> D["Loss paths and shared budget"]
+  D --> E["Optional fake-shop replay"]
+  F["orders.csv and giveaways.csv"] --> G["Browser Web Worker (in memory)"]
+  G --> C
+  C --> H["Past-order leak report"]
 ```
 
-## Results recorded in this repository
+Both paths share one pure TypeScript engine in `src/engine/` with exact integer minor units (paise or cents) and zero network, clock, random or AI calls. The engine always decides whether a leak exists.
 
-- Core engine and fixture checks: `fixtures/stage1/` matches `fixtures/stage1/expected.json` at both floor 0 and floor 10000. `fixtures/stage1-bad/` matches `fixtures/stage1-bad/expected.json` (13 row problems). All 10 cases in `fixtures/stage3/cases.json` pass.
-- Property tests: 500 runs each for Stage 1 invariants and 600 runs comparing `searchLossPaths` against an independent brute-force enumerator (`tests/helpers/brute-force-search.ts`).
-- Open benchmark search check: 20 hand-labeled open sets (`benchmark/open-sets.json`) verified against the independent brute-force oracle, with 20 of 20 exact matches (10 TP, 10 TN, 0 FP, 0 FN) by Overgive deterministic search.
-- Not yet measured (waiting for user): the 10 externally authored closed benchmark sets (`benchmark/CLOSED-SET-PROCESS.md`), 3-run live Claude extraction and baseline comparisons (`benchmark/RESULTS.md`), live agent replay runs, and shop owner interviews (`PROGRESS.md`). Handwritten and fake-provider sample replays are labeled "Example run" until a real Claude API run is executed.
+Honest limits and recorded results:
 
-## Honest limits
+- Profit equals list price minus product cost minus giveaways and excludes shipping, payment fees, tax and ad spend.
+- Search covers only confirmed rules, selected events, `maxSteps` and 200,000 states, and shared limits are suggestions rather than live store enforcement.
+- Fixture suites, 1,100 property test runs and 20 of 20 open benchmark sets pass in this repository. Closed benchmarks, live Claude runs and owner interviews are not yet recorded. Read full details in [docs/LIMITS-AND-RESULTS.md](docs/LIMITS-AND-RESULTS.md).
 
-- Profit in Overgive means list price minus product cost minus giveaways. It excludes shipping, payment fees, tax and ad costs.
-- Loss-path search checks only the rules you confirm, the events you select, up to `maxSteps` and 200,000 states. Overgive never claims a configuration is "safe" or that no leaks are possible.
-- Shared limits are suggestions only. Overgive does not connect to or enforce limits in a live shop.
-- Past-order analysis checks one order at a time and cannot prove what a customer would have done under a different policy.
-- Real shop CSV exports vary. Overgive uses its own CSV format with downloadable templates until anonymized real exports are verified.
-- 30 benchmark sets (20 open and 10 closed) is a small sample.
+## Contributing
 
-## Similar tools
+- Run `npm run check` and `npm run test:e2e` before you open a pull request.
+- Follow the project scope and pure engine boundaries in [AGENTS.md](AGENTS.md) and [docs/02-ARCHITECTURE.md](docs/02-ARCHITECTURE.md).
+- Do not commit secrets, `.env` files or real customer CSV files.
 
-Overgive is not the first or only tool in this area. Profit analytics dashboards (such as e-commerce margin and cohort tools) report order profitability after the fact. LLM evaluation and red-teaming frameworks test single-agent prompts and tool calls. Commerce promo engines enforce stacking exclusions inside one platform. Overgive focuses specifically on the gap between separate agent policies before launch, combining deterministic multi-step search with a suggested shared per-order budget and browser-only past-order checks.
+## License
+
+MIT License. Copyright (c) 2026 Shivanshu Dixit. See [LICENSE](LICENSE) for full terms.
