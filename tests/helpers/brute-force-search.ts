@@ -5,6 +5,7 @@ export interface BruteForceInput {
   cost: number;
   floor: number;
   events: readonly string[];
+  eventPhases?: Readonly<Record<string, "at_checkout" | "after_checkout">>;
   rules: readonly GiveawayRule[];
   maxSteps: number;
   limitedBudget?: number;
@@ -89,6 +90,7 @@ export function bruteForceLossSearch(input: BruteForceInput): BruteForceResult {
   function explore(
     seq: GiveawayRule[],
     usedCounts: Map<string, number>,
+    afterCheckoutEntered: boolean,
     targetDepth: number,
   ): void {
     if (seq.length === targetDepth) {
@@ -119,6 +121,10 @@ export function bruteForceLossSearch(input: BruteForceInput): BruteForceResult {
       if (!eventSet.has(rule.event)) {
         continue;
       }
+      const phase = input.eventPhases?.[rule.event];
+      if (afterCheckoutEntered && phase === "at_checkout") {
+        continue;
+      }
       if (rule.minPrice !== undefined && input.price < rule.minPrice) {
         continue;
       }
@@ -135,7 +141,12 @@ export function bruteForceLossSearch(input: BruteForceInput): BruteForceResult {
 
       seq.push(rule);
       usedCounts.set(rule.id, uses + 1);
-      explore(seq, usedCounts, targetDepth);
+      explore(
+        seq,
+        usedCounts,
+        afterCheckoutEntered || phase === "after_checkout",
+        targetDepth,
+      );
       seq.pop();
       if (uses === 0) {
         usedCounts.delete(rule.id);
@@ -147,7 +158,7 @@ export function bruteForceLossSearch(input: BruteForceInput): BruteForceResult {
 
   // Iterative deepening ensures exact depth-first-by-length order matching BFS levels.
   for (let depth = 1; depth <= input.maxSteps; depth += 1) {
-    explore([], new Map(), depth);
+    explore([], new Map(), false, depth);
   }
 
   if (shortest === null || largest === null) {

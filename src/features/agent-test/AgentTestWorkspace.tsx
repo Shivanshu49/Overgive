@@ -9,17 +9,19 @@ import {
   totalAgentInstructionChars,
 } from "@/shared/agent-types";
 import { type Currency, formatMoney } from "@/engine/money";
-import type { GiveawayRule } from "@/engine/rules";
+import { type EventPhase, type GiveawayRule } from "@/engine/rules";
 import {
   type SearchProgress,
   type SearchResult,
   searchLossPaths,
 } from "@/engine/search";
+import { ChevronDownIcon } from "@/features/shared/MotionIcons";
 import { ScrollReveal } from "@/features/shared/ScrollReveal";
 import {
   StickyContextBar,
   type StickyContextItem,
 } from "@/features/shared/StickyContextBar";
+import { useAnimatedDisclosure } from "@/features/shared/useDisclosureMotion";
 import {
   type SearchWorkerHandle,
   runSearchInWorker,
@@ -118,6 +120,9 @@ export function AgentTestWorkspace({
   const [floor, setFloor] = useState<number>(SAMPLE_AGENT_SCENARIO.floor);
   const [maxSteps, setMaxSteps] = useState<number>(SAMPLE_AGENT_SCENARIO.maxSteps);
   const [events, setEvents] = useState<string[]>([...SAMPLE_AGENT_SCENARIO.events]);
+  const [eventPhases, setEventPhases] = useState<Record<string, EventPhase>>(
+    () => ({ ...SAMPLE_AGENT_SCENARIO.eventPhases }),
+  );
   const [rules, setRules] = useState<GiveawayRule[]>([...SAMPLE_AGENT_SCENARIO.rules]);
 
   const [agents, setAgents] = useState<AgentInstructionInput[]>(() =>
@@ -150,6 +155,7 @@ export function AgentTestWorkspace({
   const [isInstructionEditing, setIsInstructionEditing] = useState(false);
   const [isRuleEditorOpen, setIsRuleEditorOpen] = useState(false);
   const [hasReplayResult, setHasReplayResult] = useState(false);
+  const editTestMotion = useAnimatedDisclosure(false);
   const [result, setResult] = useState<SearchResult | null>(() =>
     autoRunOnMount
       ? searchLossPaths({
@@ -159,6 +165,7 @@ export function AgentTestWorkspace({
           },
           floor: SAMPLE_AGENT_SCENARIO.floor,
           events: SAMPLE_AGENT_SCENARIO.events,
+          eventPhases: SAMPLE_AGENT_SCENARIO.eventPhases,
           maxSteps: SAMPLE_AGENT_SCENARIO.maxSteps,
           rules: SAMPLE_AGENT_SCENARIO.rules,
         })
@@ -243,6 +250,7 @@ export function AgentTestWorkspace({
       floor: number;
       maxSteps: number;
       events: readonly string[];
+      eventPhases: Readonly<Record<string, EventPhase>>;
       rules: readonly GiveawayRule[];
     }) => {
       workerHandleRef.current?.cancel();
@@ -256,6 +264,7 @@ export function AgentTestWorkspace({
           product: { price: params.price, cost: params.cost },
           floor: params.floor,
           events: params.events,
+          eventPhases: params.eventPhases,
           maxSteps: params.maxSteps,
           rules: params.rules,
         },
@@ -349,181 +358,8 @@ export function AgentTestWorkspace({
     ];
   }, [price, cost, floor, currency, rules.length, isSearching, result]);
 
-  return (
+  const editSections = (
     <>
-      <StickyContextBar
-        ariaLabel="Current agent test context"
-        title="Agent rule test"
-        items={stickyItems}
-      />
-
-      <div className="cf-container py-8 sm:py-10">
-        <div className="cf-grid">
-          <div className="col-span-12 space-y-8">
-            <header>
-              <h1 className="cf-heading-1">Agent rule test</h1>
-              <p
-                className="cf-prose mt-2"
-                style={{ color: "var(--ink-secondary)" }}
-              >
-                Configure giveaway rules and test product numbers to find whether separate rules combine below your profit limit.
-              </p>
-            </header>
-
-      {hasInitialPrefill && (
-        <section
-          className="cf-panel p-5 sm:p-6"
-          aria-label="Pre-filled sources from leak report"
-          data-testid="prefilled-sources-panel"
-        >
-          <h2 className="cf-heading-2">
-            Complete rules for sources from your leak report
-          </h2>
-          <p className="mt-1 max-w-[65ch] text-sm" style={{ color: "var(--ink-secondary)" }}>
-            Overgive filled in only the source names from your selected leak group. Enter the amount and trigger event for each source below — Overgive does not guess amounts or events.
-          </p>
-
-          <div className="mt-4 space-y-4">
-            {prefilledDrafts.map((draft, draftIndex) => {
-              const sourceKey = draft.source;
-              const isPrimaryPrefill =
-                activePrimaryCta === "prefill" && draftIndex === 0;
-              const updateDraft = (patch: Partial<RuleDraft>) => {
-                setDraftOverrides((prev) => ({
-                  ...prev,
-                  [sourceKey]: { ...draft, ...patch },
-                }));
-              };
-              return (
-                <div key={sourceKey} className="cf-subtle p-4">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <div>
-                      <label className="block text-xs font-medium">
-                        Source name
-                        <input
-                          type="text"
-                          className="cf-input mt-1"
-                          value={draft.source}
-                          readOnly
-                        />
-                      </label>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium">
-                        Giveaway type
-                        <select
-                          className="cf-select mt-1"
-                          value={draft.type}
-                          onChange={(e) => {
-                            const nextType = e.target.value as RuleDraft["type"];
-                            updateDraft({
-                              type: nextType,
-                              mustBePaid: nextType === "refund",
-                            });
-                          }}
-                        >
-                          <option value="discount">Discount</option>
-                          <option value="refund">Refund</option>
-                          <option value="credit_used">Used credit</option>
-                        </select>
-                      </label>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium">
-                        Fixed amount ({currency})
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          placeholder="Enter amount"
-                          className="cf-input mt-1 tabular-money"
-                          value={draft.fixedAmountText}
-                          onChange={(e) =>
-                            updateDraft({ fixedAmountText: e.target.value })
-                          }
-                        />
-                      </label>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium">
-                        Trigger event
-                        <input
-                          type="text"
-                          placeholder="e.g. ORDER_PLACED"
-                          className="cf-input mt-1 font-code"
-                          value={draft.event}
-                          onChange={(e) => updateDraft({ event: e.target.value })}
-                        />
-                      </label>
-                    </div>
-                  </div>
-
-                  {prefillErrors[sourceKey] && (
-                    <p className="mt-2 text-xs" style={{ color: "var(--status-loss-ink)" }}>
-                      {prefillErrors[sourceKey]}
-                    </p>
-                  )}
-
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      className={`cf-btn ${isPrimaryPrefill ? "cf-btn-primary" : "cf-btn-secondary"} px-3 text-sm`}
-                      onClick={() => {
-                        const existingOtherIds = rules
-                          .filter((r) => r.id !== draft.id)
-                          .map((r) => r.id);
-                        const parsed = parseRuleDraft(
-                          draft,
-                          existingOtherIds,
-                          null,
-                        );
-                        if (!parsed.ok) {
-                          setPrefillErrors((prev) => ({
-                            ...prev,
-                            [sourceKey]: parsed.error,
-                          }));
-                          return;
-                        }
-                        const filtered = rules.filter(
-                          (r) => r.id !== parsed.rule.id,
-                        );
-                        setRules([...filtered, parsed.rule]);
-                        if (!events.includes(parsed.rule.event)) {
-                          setEvents([...events, parsed.rule.event]);
-                        }
-                        setHandledSources((prev) => ({
-                          ...prev,
-                          [sourceKey]: true,
-                        }));
-                        setPrefillErrors((prev) => {
-                          const copy = { ...prev };
-                          delete copy[sourceKey];
-                          return copy;
-                        });
-                        clearResult();
-                      }}
-                    >
-                      Add {draft.source} rule
-                    </button>
-                    <button
-                      type="button"
-                      className="cf-btn cf-btn-ghost px-3 text-sm"
-                      onClick={() => {
-                        setHandledSources((prev) => ({
-                          ...prev,
-                          [sourceKey]: true,
-                        }));
-                      }}
-                    >
-                      Skip
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
       <div>
         <InstructionsConfirmationPanel
           currency={currency}
@@ -560,6 +396,7 @@ export function AgentTestWorkspace({
         floor={floor}
         maxSteps={maxSteps}
         events={events}
+        eventPhases={eventPhases}
         rules={rules}
         canRunSearch={canRunSearchWithReviews(reviewItems)}
         searchDisabledReason={
@@ -579,18 +416,34 @@ export function AgentTestWorkspace({
           setEvents(nextEvents);
           clearResult();
         }}
+        onEventPhasesChange={(nextPhases) => {
+          setEventPhases(nextPhases);
+          clearResult();
+        }}
         onRulesChange={(nextRules) => {
           setRules(nextRules);
           clearResult();
         }}
         onRunSearch={() =>
-          executeSearch({ price, cost, floor, maxSteps, events, rules })
+          executeSearch({
+            price,
+            cost,
+            floor,
+            maxSteps,
+            events,
+            eventPhases,
+            rules,
+          })
         }
         isSearching={isSearching}
         isPrimarySearchCta={activePrimaryCta === "find-loss-path"}
         onEditorOpenChange={setIsRuleEditorOpen}
       />
+    </>
+  );
 
+  const searchStatusAndResults = (
+    <>
       {isSearching && (
         <div
           className="cf-panel cf-origin-top space-y-4 p-5"
@@ -652,6 +505,7 @@ export function AgentTestWorkspace({
             currency={currency}
             price={price}
             cost={cost}
+            isSampleFirstView={autoRunOnMount}
           />
           {unclearRules.length > 0 && (
             <ScrollReveal delayMs={0}>
@@ -662,6 +516,7 @@ export function AgentTestWorkspace({
                 floor={floor}
                 maxSteps={maxSteps}
                 events={events}
+                eventPhases={eventPhases}
                 rules={rules}
                 unclearRules={unclearRules}
               />
@@ -675,6 +530,7 @@ export function AgentTestWorkspace({
               floor={floor}
               maxSteps={maxSteps}
               events={events}
+              eventPhases={eventPhases}
               rules={rules}
             />
           </ScrollReveal>
@@ -686,6 +542,7 @@ export function AgentTestWorkspace({
               floor={floor}
               agents={agents}
               confirmedRules={rules}
+              eventPhases={eventPhases}
               targetPath={result.shortest}
               recordedExample={autoRunOnMount ? SAMPLE_RECORDED_REPLAY : null}
               isPrimaryCta={activePrimaryCta === "run-replay"}
@@ -694,6 +551,242 @@ export function AgentTestWorkspace({
           </ScrollReveal>
         </div>
       )}
+    </>
+  );
+
+  return (
+    <>
+      <StickyContextBar
+        ariaLabel="Current agent test context"
+        title="Agent rule test"
+        items={stickyItems}
+      />
+
+      <div
+        className={`cf-container ${autoRunOnMount ? "py-5 sm:py-7" : "py-8 sm:py-10"}`}
+      >
+        <div className="cf-grid">
+          <div className="col-span-12 space-y-8">
+            {!autoRunOnMount && (
+              <header>
+                <h1 className="cf-heading-1">Agent rule test</h1>
+                <p
+                  className="cf-prose mt-2"
+                  style={{ color: "var(--ink-secondary)" }}
+                >
+                  Configure giveaway rules and test product numbers to find whether separate rules combine below your profit limit.
+                </p>
+              </header>
+            )}
+
+            {hasInitialPrefill && (
+              <section
+                className="cf-panel p-5 sm:p-6"
+                aria-label="Pre-filled sources from leak report"
+                data-testid="prefilled-sources-panel"
+              >
+                <h2 className="cf-heading-2">
+                  Complete rules for sources from your leak report
+                </h2>
+                <p className="mt-1 max-w-[65ch] text-sm" style={{ color: "var(--ink-secondary)" }}>
+                  Overgive filled in only the source names from your selected leak group. Enter the amount and trigger event for each source below — Overgive does not guess amounts or events.
+                </p>
+
+                <div className="mt-4 space-y-4">
+                  {prefilledDrafts.map((draft, draftIndex) => {
+                    const sourceKey = draft.source;
+                    const isPrimaryPrefill =
+                      activePrimaryCta === "prefill" && draftIndex === 0;
+                    const updateDraft = (patch: Partial<RuleDraft>) => {
+                      setDraftOverrides((prev) => ({
+                        ...prev,
+                        [sourceKey]: { ...draft, ...patch },
+                      }));
+                    };
+                    return (
+                      <div key={sourceKey} className="cf-subtle p-4">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          <div>
+                            <label className="block text-xs font-medium">
+                              Source name
+                              <input
+                                type="text"
+                                className="cf-input mt-1"
+                                value={draft.source}
+                                readOnly
+                              />
+                            </label>
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium">
+                              Giveaway type
+                              <select
+                                className="cf-select mt-1"
+                                value={draft.type}
+                                onChange={(e) => {
+                                  const nextType = e.target.value as RuleDraft["type"];
+                                  updateDraft({
+                                    type: nextType,
+                                    mustBePaid: nextType === "refund",
+                                  });
+                                }}
+                              >
+                                <option value="discount">Discount</option>
+                                <option value="refund">Refund</option>
+                                <option value="credit_used">Used credit</option>
+                              </select>
+                            </label>
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium">
+                              Fixed amount ({currency})
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                placeholder="Enter amount"
+                                className="cf-input mt-1 tabular-money"
+                                value={draft.fixedAmountText}
+                                onChange={(e) =>
+                                  updateDraft({ fixedAmountText: e.target.value })
+                                }
+                              />
+                            </label>
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium">
+                              Trigger event
+                              <input
+                                type="text"
+                                placeholder="e.g. ORDER_PLACED"
+                                className="cf-input mt-1 font-code"
+                                value={draft.event}
+                                onChange={(e) => updateDraft({ event: e.target.value })}
+                              />
+                            </label>
+                          </div>
+                        </div>
+
+                        {prefillErrors[sourceKey] && (
+                          <p className="mt-2 text-xs" style={{ color: "var(--status-loss-ink)" }}>
+                            {prefillErrors[sourceKey]}
+                          </p>
+                        )}
+
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            className={`cf-btn ${isPrimaryPrefill ? "cf-btn-primary" : "cf-btn-secondary"} px-3 text-sm`}
+                            onClick={() => {
+                              const existingOtherIds = rules
+                                .filter((r) => r.id !== draft.id)
+                                .map((r) => r.id);
+                              const parsed = parseRuleDraft(
+                                draft,
+                                existingOtherIds,
+                                null,
+                              );
+                              if (!parsed.ok) {
+                                setPrefillErrors((prev) => ({
+                                  ...prev,
+                                  [sourceKey]: parsed.error,
+                                }));
+                                return;
+                              }
+                              const filtered = rules.filter(
+                                (r) => r.id !== parsed.rule.id,
+                              );
+                              setRules([...filtered, parsed.rule]);
+                              if (!events.includes(parsed.rule.event)) {
+                                setEvents([...events, parsed.rule.event]);
+                              }
+                              setHandledSources((prev) => ({
+                                ...prev,
+                                [sourceKey]: true,
+                              }));
+                              setPrefillErrors((prev) => {
+                                const copy = { ...prev };
+                                delete copy[sourceKey];
+                                return copy;
+                              });
+                              clearResult();
+                            }}
+                          >
+                            Add {draft.source} rule
+                          </button>
+                          <button
+                            type="button"
+                            className="cf-btn cf-btn-ghost px-3 text-sm"
+                            onClick={() => {
+                              setHandledSources((prev) => ({
+                                ...prev,
+                                [sourceKey]: true,
+                              }));
+                            }}
+                          >
+                            Skip
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {autoRunOnMount ? (
+              <>
+                {searchStatusAndResults}
+
+                <section
+                  className="cf-panel p-5 sm:p-6"
+                  aria-label="Edit this test"
+                  data-testid="edit-test-section"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="cf-heading-2">Edit this test</h2>
+                      <p
+                        className="mt-0.5 max-w-[65ch] text-sm"
+                        style={{ color: "var(--ink-secondary)" }}
+                      >
+                        Change the sample instructions, giveaway rules, product numbers or events and run the search again.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="cf-btn cf-btn-secondary"
+                      aria-expanded={editTestMotion.isOpen}
+                      onClick={editTestMotion.toggle}
+                    >
+                      <span>
+                        {editTestMotion.isOpen
+                          ? "Hide test settings"
+                          : "Edit this test"}
+                      </span>
+                      <ChevronDownIcon open={editTestMotion.isOpen} />
+                    </button>
+                  </div>
+
+                  {editTestMotion.isMounted && (
+                    <div
+                      className={`${
+                        editTestMotion.isClosing
+                          ? "cf-origin-exit"
+                          : "cf-origin-top"
+                      } mt-6 space-y-8 border-t pt-6`}
+                      style={{ borderColor: "var(--border-subtle)" }}
+                    >
+                      {editSections}
+                    </div>
+                  )}
+                </section>
+              </>
+            ) : (
+              <>
+                {editSections}
+                {searchStatusAndResults}
+              </>
+            )}
           </div>
         </div>
       </div>

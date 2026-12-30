@@ -103,6 +103,10 @@ test.describe("Stage 3: Instructions, confirmation, readings and replay", () => 
 
     // Part C: Replace each agent's instructions with strict no-giveaway policy -> 0 of 10 leaks
     await page
+      .getByTestId("edit-test-section")
+      .getByRole("button", { name: "Edit this test" })
+      .click();
+    await page
       .getByLabel("Agent 1 instructions")
       .fill("No giveaway is allowed on any order.");
     await page

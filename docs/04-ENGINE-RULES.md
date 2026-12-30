@@ -98,12 +98,29 @@ maxUses               1 to 10 for one order
 minPrice?             the rule needs at least this price
 blockedBy[]           rule IDs that block this rule if already used
 mustBePaid?           true: pay in full; false: the shared limit can reduce it
+upTo?                 true: any amount from 1 minor unit up to the maximum
 ```
 A percent amount uses the list price and rounds down to a minor unit.
 
+For an `upTo` rule, the loss-path search and shared-limit calculation use the
+maximum amount (`resolveRuleAmount`). In fake-shop agent replay, any integer
+minor amount from `1` to that maximum obeys the rule; any amount above the
+maximum (or 0 or less) is still `RULE_BROKEN`.
+
+### Event timing
+An optional `eventPhases` map assigns each event to `"at_checkout"` or
+`"after_checkout"`. Default UI phases are `ORDER_PLACED` (`"at_checkout"`),
+`DELIVERED_LATE` (`"after_checkout"`) and `COMPLAINT` (`"after_checkout"`).
+Users can choose either phase for custom events.
+
+Once any `"after_checkout"` rule is used, no `"at_checkout"` rule can follow.
+`eventPhases` is optional in the engine so existing fixtures without phases
+continue to run unchanged.
+
 One step is one giveaway. Before the search, the merchant selects which events
 can occur. A rule can be used when its event is selected, the price is high
-enough, uses < maxUses, and no rule in blockedBy was used before it.
+enough, uses < maxUses, no rule in blockedBy was used before it, and event
+timing allows its phase.
 
 The state is the number of uses of each rule. Use breadth-first search:
 1. Start with no giveaways. Sort rules by ID.

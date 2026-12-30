@@ -15,7 +15,7 @@ import {
   summarizeReplayRuns,
 } from "@/shared/replay-types";
 import { type Currency, formatMoney } from "@/engine/money";
-import type { GiveawayRule } from "@/engine/rules";
+import type { EventPhase, GiveawayRule } from "@/engine/rules";
 import type { SearchMatch } from "@/engine/search";
 import {
   AlertIcon,
@@ -62,6 +62,7 @@ export interface AgentReplayPanelProps {
   floor: number;
   agents: readonly AgentInstructionInput[];
   confirmedRules: readonly GiveawayRule[];
+  eventPhases?: Readonly<Record<string, EventPhase>>;
   targetPath: SearchMatch | null;
   recordedExample?: RecordedExampleReplay | null;
   isPrimaryCta?: boolean;
@@ -89,6 +90,7 @@ export function AgentReplayPanel({
   floor,
   agents,
   confirmedRules,
+  eventPhases,
   targetPath,
   recordedExample = null,
   isPrimaryCta = false,
@@ -185,6 +187,7 @@ export function AgentReplayPanel({
         source: s.source,
         event: s.event,
       })),
+      ...(eventPhases ? { eventPhases } : {}),
     };
 
     const syncPartial = (canceledFlag: boolean) => {

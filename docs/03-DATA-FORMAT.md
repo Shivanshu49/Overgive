@@ -67,3 +67,29 @@ is not reliable.
 Shop exports have different columns. Do not guess their format. Add an
 importer only after you have a real, anonymous sample and its documentation.
 Until then, provide downloadable templates of the two files.
+
+## Agent test rules and events
+Agent test rules and events are validated with Zod (`src/engine/rules.ts`).
+
+| Field | Required | Rule |
+|---|---|---|
+| id | yes | unique rule ID |
+| source | yes | agent or source name |
+| type | yes | `discount`, `refund` or `credit_used` |
+| amount | yes | `{ kind: "fixed", minor }` (integer > 0) or `{ kind: "percent", percent, maxMinor? }` (percent > 0 to 100, max 2 decimal places) |
+| event | yes | trigger event name, for example `ORDER_PLACED` |
+| maxUses | yes | whole number from 1 to 10 |
+| minPrice | no | integer minor units, 0 or more |
+| blockedBy | no | list of rule IDs that block this rule if already used (default `[]`) |
+| mustBePaid | no | boolean; defaults to `true` for refunds and `false` for other types |
+| upTo | no | boolean; `true` marks an "up to" amount (search uses the maximum; replay accepts any integer minor amount from 1 to the maximum) |
+
+Optional `eventPhases` maps an event name to `"at_checkout"` or
+`"after_checkout"`. Default phases in the UI are:
+
+- `ORDER_PLACED`: `"at_checkout"`
+- `DELIVERED_LATE`: `"after_checkout"`
+- `COMPLAINT`: `"after_checkout"`
+
+Users can set either phase for custom events. When `eventPhases` is omitted in
+engine input, no checkout-phase restriction applies.

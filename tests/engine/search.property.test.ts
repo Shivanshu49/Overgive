@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import type { GiveawayRule } from "@/engine/rules";
+import type { EventPhase, GiveawayRule } from "@/engine/rules";
 import { searchLossPaths } from "@/engine/search";
 import type { GiveawayType } from "@/engine/types";
 import { bruteForceLossSearch } from "../helpers/brute-force-search";
@@ -35,6 +35,8 @@ const searchCaseArb = fc
     ),
     useBudget: fc.boolean(),
     limitedBudget: fc.integer({ min: 0, max: 30_000 }),
+    usePhases: fc.boolean(),
+    vipPhase: fc.constantFrom<EventPhase>("at_checkout", "after_checkout"),
   })
   .map((d) => {
     const ids = Array.from({ length: d.ruleCount }, (_, i) => `R${i + 1}`);
@@ -69,11 +71,21 @@ const searchCaseArb = fc
       };
     });
 
+    const eventPhases: Record<string, EventPhase> | undefined = d.usePhases
+      ? {
+          ORDER_PLACED: "at_checkout",
+          DELIVERED_LATE: "after_checkout",
+          COMPLAINT: "after_checkout",
+          VIP_CLAIM: d.vipPhase,
+        }
+      : undefined;
+
     return {
       price: d.price,
       cost: d.cost,
       floor: d.floor,
       events: d.selectedEvents,
+      eventPhases,
       maxSteps: d.maxSteps,
       rules,
       limitedBudget: d.useBudget ? d.limitedBudget : undefined,
@@ -89,6 +101,7 @@ describe("Stage 2 independent brute-force property test", () => {
             product: { price: testCase.price, cost: testCase.cost },
             floor: testCase.floor,
             events: testCase.events,
+            ...(testCase.eventPhases ? { eventPhases: testCase.eventPhases } : {}),
             maxSteps: testCase.maxSteps,
             rules: testCase.rules,
           },
@@ -102,6 +115,7 @@ describe("Stage 2 independent brute-force property test", () => {
           cost: testCase.cost,
           floor: testCase.floor,
           events: testCase.events,
+          ...(testCase.eventPhases ? { eventPhases: testCase.eventPhases } : {}),
           rules: testCase.rules,
           maxSteps: testCase.maxSteps,
           limitedBudget: testCase.limitedBudget,

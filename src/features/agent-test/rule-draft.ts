@@ -23,6 +23,7 @@ export interface RuleDraft {
   minPriceText: string;
   blockedBy: string[];
   mustBePaid: boolean;
+  upTo: boolean;
 }
 
 export function createEmptyRuleDraft(existingRules: readonly GiveawayRule[]): RuleDraft {
@@ -44,6 +45,7 @@ export function createEmptyRuleDraft(existingRules: readonly GiveawayRule[]): Ru
     minPriceText: "",
     blockedBy: [],
     mustBePaid: false,
+    upTo: false,
   };
 }
 
@@ -67,6 +69,7 @@ export function ruleToDraft(rule: GiveawayRule): RuleDraft {
       rule.minPrice !== undefined ? formatMinorPlain(rule.minPrice) : "",
     blockedBy: [...rule.blockedBy],
     mustBePaid: isRuleMustBePaid(rule),
+    upTo: Boolean(rule.upTo),
   };
 }
 
@@ -184,6 +187,7 @@ export function parseRuleDraft(
     ...(minPrice !== undefined ? { minPrice } : {}),
     blockedBy: draft.blockedBy.filter((b) => b !== id),
     mustBePaid: draft.mustBePaid,
+    ...(draft.upTo ? { upTo: true } : {}),
   };
 
   const validated = RuleSchema.safeParse(candidate);
