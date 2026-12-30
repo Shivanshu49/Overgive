@@ -65,7 +65,7 @@ For optional Claude API extraction, live agent replay, Upstash Redis rate limits
 
 ## Features
 
-- **Paste your agent instructions.** Overgive finds the giveaway rules and shows the exact quote for each one.
+- **Add your agent rules.** Paste the instructions and Claude finds the giveaway rules, with the exact quote for each one. No API key? Enter the rules in a form.
 - **Stay in control.** Confirm, edit or remove each rule before the search starts.
 - **Find the loss.** See the shortest and the largest combination of rules that loses money.
 - **Get a shared limit.** See a suggested budget per order and which giveaways it reduces.
