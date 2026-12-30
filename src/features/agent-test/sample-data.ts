@@ -1,6 +1,10 @@
 import type { AgentInstructionInput } from "@/shared/agent-types";
 import type { Currency } from "@/engine/money";
-import type { GiveawayRule } from "@/engine/rules";
+import {
+  DEFAULT_EVENT_PHASES,
+  type EventPhase,
+  type GiveawayRule,
+} from "@/engine/rules";
 import type { ReviewableRule } from "./review-state";
 
 export interface AgentScenario {
@@ -11,6 +15,7 @@ export interface AgentScenario {
   floor: number;
   maxSteps: number;
   events: string[];
+  eventPhases: Record<string, EventPhase>;
   rules: GiveawayRule[];
 }
 
@@ -50,6 +55,7 @@ export const SAMPLE_AGENT_SCENARIO: AgentScenario = {
   floor: 0,
   maxSteps: 6,
   events: ["ORDER_PLACED", "DELIVERED_LATE", "COMPLAINT"],
+  eventPhases: { ...DEFAULT_EVENT_PHASES },
   rules: [
     {
       id: "PROMO",

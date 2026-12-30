@@ -6,7 +6,7 @@ import type {
   ReadingsComparisonResult,
   UnclearRuleSpec,
 } from "@/engine/readings";
-import type { GiveawayRule } from "@/engine/rules";
+import type { EventPhase, GiveawayRule } from "@/engine/rules";
 import { runReadingsInWorker } from "@/workers/search-client";
 import { describeProfitOutcome } from "./search-copy";
 
@@ -17,6 +17,7 @@ export interface ReadingsComparisonPanelProps {
   floor: number;
   maxSteps: number;
   events: readonly string[];
+  eventPhases?: Readonly<Record<string, EventPhase>>;
   rules: readonly GiveawayRule[];
   unclearRules: readonly UnclearRuleSpec[];
 }
@@ -28,6 +29,7 @@ export function ReadingsComparisonPanel({
   floor,
   maxSteps,
   events,
+  eventPhases,
   rules,
   unclearRules,
 }: ReadingsComparisonPanelProps) {
@@ -42,11 +44,22 @@ export function ReadingsComparisonPanel({
             floor,
             maxSteps,
             events,
+            eventPhases,
             rules,
             unclearRules,
           })
         : "",
-    [hasUnclear, price, cost, floor, maxSteps, events, rules, unclearRules],
+    [
+      hasUnclear,
+      price,
+      cost,
+      floor,
+      maxSteps,
+      events,
+      eventPhases,
+      rules,
+      unclearRules,
+    ],
   );
 
   const [workerState, setWorkerState] = useState<{
@@ -63,6 +76,7 @@ export function ReadingsComparisonPanel({
       product: { price, cost },
       floor,
       events,
+      ...(eventPhases ? { eventPhases } : {}),
       maxSteps,
       baseRules: rules,
       unclearRules,
@@ -83,7 +97,18 @@ export function ReadingsComparisonPanel({
       active = false;
       handle.cancel();
     };
-  }, [hasUnclear, price, cost, floor, maxSteps, events, rules, unclearRules, readingsKey]);
+  }, [
+    hasUnclear,
+    price,
+    cost,
+    floor,
+    maxSteps,
+    events,
+    eventPhases,
+    rules,
+    unclearRules,
+    readingsKey,
+  ]);
 
   if (!hasUnclear) {
     return null;

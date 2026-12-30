@@ -3,6 +3,20 @@ import { MAX_DOMAIN_MONEY_MINOR, SUPPORTED_CURRENCIES } from "./money";
 
 export const GiveawayTypeSchema = z.enum(["discount", "refund", "credit_used"]);
 
+export const EventPhaseSchema = z.enum(["at_checkout", "after_checkout"]);
+export type EventPhase = z.infer<typeof EventPhaseSchema>;
+
+export const EventPhasesSchema = z.record(
+  z.string().trim().min(1),
+  EventPhaseSchema,
+);
+
+export const DEFAULT_EVENT_PHASES: Readonly<Record<string, EventPhase>> = {
+  ORDER_PLACED: "at_checkout",
+  DELIVERED_LATE: "after_checkout",
+  COMPLAINT: "after_checkout",
+};
+
 const TWO_DECIMAL_PERCENT_RE = /^\d+(?:\.\d{1,2})?$/;
 
 export const FixedAmountSchema = z.object({
@@ -67,6 +81,7 @@ export const LossPathInputSchema = z
       .max(MAX_DOMAIN_MONEY_MINOR)
       .default(0),
     events: z.array(z.string().trim().min(1)),
+    eventPhases: EventPhasesSchema.optional(),
     maxSteps: z.number().int().min(1).max(20).default(6),
     maxStates: z.number().int().min(1).max(200_000).default(200_000),
     rules: z.array(RuleSchema),

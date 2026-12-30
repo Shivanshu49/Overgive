@@ -9,7 +9,12 @@ import {
   formatMoney,
   parseMoney,
 } from "@/engine/money";
-import { type GiveawayRule, isRuleMustBePaid } from "@/engine/rules";
+import {
+  DEFAULT_EVENT_PHASES,
+  type EventPhase,
+  type GiveawayRule,
+  isRuleMustBePaid,
+} from "@/engine/rules";
 import type { GiveawayType } from "@/engine/types";
 import { CheckIcon, ChevronDownIcon } from "@/features/shared/MotionIcons";
 import { useAnimatedDisclosure } from "@/features/shared/useDisclosureMotion";
@@ -28,6 +33,7 @@ export interface RuleFormProps {
   floor: number;
   maxSteps: number;
   events: readonly string[];
+  eventPhases?: Readonly<Record<string, EventPhase>>;
   rules: readonly GiveawayRule[];
   onProductChange: (next: {
     currency: Currency;
@@ -37,6 +43,7 @@ export interface RuleFormProps {
     maxSteps: number;
   }) => void;
   onEventsChange: (events: string[]) => void;
+  onEventPhasesChange?: (eventPhases: Record<string, EventPhase>) => void;
   onRulesChange: (rules: GiveawayRule[]) => void;
   onRunSearch: () => void;
   isSearching: boolean;
@@ -59,9 +66,11 @@ export function RuleForm({
   floor,
   maxSteps,
   events,
+  eventPhases = DEFAULT_EVENT_PHASES,
   rules,
   onProductChange,
   onEventsChange,
+  onEventPhasesChange,
   onRulesChange,
   onRunSearch,
   isSearching,
@@ -77,6 +86,8 @@ export function RuleForm({
   const [productError, setProductError] = useState<string | null>(null);
 
   const [customEventText, setCustomEventText] = useState("");
+  const [customEventPhase, setCustomEventPhase] =
+    useState<EventPhase>("after_checkout");
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const editorMotion = useAnimatedDisclosure(false);
   const advancedMotion = useAnimatedDisclosure(false);
@@ -159,7 +170,20 @@ export function RuleForm({
     if (!events.includes(cleaned)) {
       onEventsChange([...events, cleaned]);
     }
+    if (!(cleaned in DEFAULT_EVENT_PHASES)) {
+      onEventPhasesChange?.({
+        ...eventPhases,
+        [cleaned]: customEventPhase,
+      });
+    }
     setCustomEventText("");
+  };
+
+  const setCustomPhase = (eventName: string, phase: EventPhase) => {
+    onEventPhasesChange?.({
+      ...eventPhases,
+      [eventName]: phase,
+    });
   };
 
   const openNewRuleEditor = () => {
@@ -373,32 +397,67 @@ export function RuleForm({
       <div className="cf-panel p-5 sm:p-6">
         <h2 className="cf-heading-2">Possible events</h2>
         <p className="mt-1 max-w-[65ch] text-sm" style={{ color: "var(--ink-secondary)" }}>
-          Select the events that can happen on one order. Unselected events are excluded from the search.
+          Select the events that can happen on one order. Once an after-checkout rule runs, no at-checkout rule can follow.
         </p>
 
         <div className="mt-3 flex flex-wrap gap-2">
           {allKnownEvents.map((eventName) => {
             const checked = events.includes(eventName);
+            const isBuiltIn = eventName in DEFAULT_EVENT_PHASES;
+            const phase: EventPhase =
+              eventPhases[eventName] ??
+              DEFAULT_EVENT_PHASES[eventName] ??
+              "after_checkout";
             return (
-              <label
+              <div
                 key={eventName}
-                className="cf-chip rounded-md border px-3 py-2 text-sm"
+                className="inline-flex flex-wrap items-center gap-2 rounded-md border px-3 py-1.5 text-sm"
                 style={{
                   borderColor: checked ? "var(--accent)" : "var(--border-strong)",
                   backgroundColor: checked ? "var(--accent-soft)" : "var(--surface-panel)",
                 }}
               >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => toggleEvent(eventName)}
-                  className="h-4 w-4 accent-[var(--accent)]"
-                />
-                <span className="font-code text-xs sm:text-sm">{eventName}</span>
-                {checked && (
-                  <CheckIcon className="cf-pop text-[var(--accent)]" />
+                <label className="cf-chip min-h-[36px] min-w-0 py-0.5 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleEvent(eventName)}
+                    className="h-4 w-4 accent-[var(--accent)]"
+                  />
+                  <span className="font-code text-xs sm:text-sm">{eventName}</span>
+                  {checked && (
+                    <CheckIcon className="cf-pop text-[var(--accent)]" />
+                  )}
+                </label>
+                {isBuiltIn ? (
+                  <span
+                    className="rounded px-1.5 py-0.5 text-xs"
+                    style={{
+                      backgroundColor: "var(--surface-subtle)",
+                      color: "var(--ink-secondary)",
+                    }}
+                  >
+                    {phase === "at_checkout" ? "At checkout" : "After checkout"}
+                  </span>
+                ) : (
+                  <select
+                    aria-label={`Timing phase for ${eventName}`}
+                    className="rounded border px-1.5 py-1 text-xs"
+                    style={{
+                      borderColor: "var(--border-strong)",
+                      backgroundColor: "var(--surface-panel)",
+                      color: "var(--ink-primary)",
+                    }}
+                    value={phase}
+                    onChange={(e) =>
+                      setCustomPhase(eventName, e.target.value as EventPhase)
+                    }
+                  >
+                    <option value="at_checkout">At checkout</option>
+                    <option value="after_checkout">After checkout</option>
+                  </select>
                 )}
-              </label>
+              </div>
             );
           })}
         </div>
@@ -421,6 +480,21 @@ export function RuleForm({
               }
             }}
           />
+          <label htmlFor="cf-custom-event-phase" className="sr-only">
+            Custom event timing phase
+          </label>
+          <select
+            id="cf-custom-event-phase"
+            aria-label="Custom event timing phase"
+            className="cf-select sm:w-44"
+            value={customEventPhase}
+            onChange={(e) =>
+              setCustomEventPhase(e.target.value as EventPhase)
+            }
+          >
+            <option value="at_checkout">At checkout</option>
+            <option value="after_checkout">After checkout</option>
+          </select>
           <button
             type="button"
             className="cf-btn cf-btn-secondary"

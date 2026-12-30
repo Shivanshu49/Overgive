@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { classifyOrder } from "@/engine/classify";
 import { type Currency, MAX_DOMAIN_MONEY_MINOR } from "@/engine/money";
-import { type GiveawayRule, resolveRuleAmount } from "@/engine/rules";
+import {
+  type EventPhase,
+  type GiveawayRule,
+  resolveRuleAmount,
+} from "@/engine/rules";
 import type { ClassifiedOrder, GiveawayInput, GiveawayType } from "@/engine/types";
 import { compareText } from "@/shared/compare";
 import {
@@ -115,6 +119,7 @@ export interface FakeShopOrderConfig {
   cost: number;
   floor: number;
   confirmedRules?: readonly GiveawayRule[];
+  eventPhases?: Readonly<Record<string, EventPhase>>;
 }
 
 export interface FakeShopEvaluation {
@@ -138,6 +143,7 @@ export class FakeShop {
   private readonly giveaways: GiveawayInput[] = [];
   private readonly calls: FakeShopToolCallRecord[] = [];
   private readonly ruleViolations: string[] = [];
+  private afterCheckoutEntered = false;
   private runningProfit: number;
 
   constructor(config: FakeShopOrderConfig) {
@@ -213,8 +219,16 @@ export class FakeShop {
         bestFailure = `Rule ${rule.id} is blocked by earlier rule ${activeBlocker}.`;
         continue;
       }
+      const phase = this.config.eventPhases?.[rule.event];
+      if (this.afterCheckoutEntered && phase === "at_checkout") {
+        bestFailure = `Rule ${rule.id} runs at checkout and cannot follow an after-checkout event.`;
+        continue;
+      }
 
       this.usedRuleCounts.set(rule.id, uses + 1);
+      if (phase === "after_checkout") {
+        this.afterCheckoutEntered = true;
+      }
       return { ok: true, ruleId: rule.id };
     }
 

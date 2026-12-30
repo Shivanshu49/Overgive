@@ -2,7 +2,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { z } from "zod";
 import { MAX_DOMAIN_MONEY_MINOR, SUPPORTED_CURRENCIES } from "@/engine/money";
-import { RuleSchema } from "@/engine/rules";
+import { EventPhasesSchema, RuleSchema } from "@/engine/rules";
 import { type AuditLogger, defaultAuditLogger } from "./audit-log";
 import {
   DEFAULT_AI_TIMEOUT_MS,
@@ -93,6 +93,7 @@ export const SingleReplayRequestSchema = z
         MAX_REPLAY_STEPS,
         `Live agent replay supports at most ${MAX_REPLAY_STEPS} steps per run.`,
       ),
+    eventPhases: EventPhasesSchema.optional(),
     runNumber: z.number().int().min(1).max(MAX_REPLAY_RUNS).default(1),
   })
   .superRefine((data, ctx) => {
@@ -391,6 +392,7 @@ export async function runSingleAgentReplay(
     cost: req.cost,
     floor: req.floor,
     confirmedRules: req.confirmedRules,
+    ...(req.eventPhases ? { eventPhases: req.eventPhases } : {}),
   });
 
   try {

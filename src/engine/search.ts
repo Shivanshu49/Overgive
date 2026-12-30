@@ -1,6 +1,7 @@
 import { toSafeMinorNumber } from "./money";
 import type { GiveawayType } from "./types";
 import {
+  type EventPhase,
   type GiveawayRule,
   type TestProduct,
   isRuleMustBePaid,
@@ -45,6 +46,8 @@ export interface SearchInput {
   product: Pick<TestProduct, "price" | "cost">;
   floor?: number;
   events: readonly string[];
+  /** Optional event timing map. Once an after_checkout rule is used, no at_checkout rule can follow. */
+  eventPhases?: Readonly<Record<string, EventPhase>>;
   rules: readonly GiveawayRule[];
   maxSteps?: number;
   maxStates?: number;
@@ -74,6 +77,7 @@ interface PreparedRule {
   rule: GiveawayRule;
   amount: number;
   mustBePaid: boolean;
+  phase: EventPhase | undefined;
   blockerIndices: number[];
 }
 
@@ -82,6 +86,7 @@ interface BfsNode {
   parentIndex: number;
   ruleIndex: number;
   depth: number;
+  afterCheckout: boolean;
   mustBePaidSum: bigint;
   limitedSum: bigint;
 }
@@ -249,6 +254,7 @@ export function searchLossPaths(
       rule,
       amount: resolveRuleAmount(rule, price),
       mustBePaid: isRuleMustBePaid(rule),
+      phase: input.eventPhases?.[rule.event],
       blockerIndices,
     };
   });
@@ -261,6 +267,7 @@ export function searchLossPaths(
       parentIndex: -1,
       ruleIndex: -1,
       depth: 0,
+      afterCheckout: false,
       mustBePaidSum: 0n,
       limitedSum: 0n,
     },
@@ -293,6 +300,9 @@ export function searchLossPaths(
 
     for (let i = 0; i < ruleCount; i += 1) {
       const item = prepared[i]!;
+      if (current.afterCheckout && item.phase === "at_checkout") {
+        continue;
+      }
       const uses = current.counts[i] ?? 0;
       if (uses >= item.rule.maxUses) {
         continue;
@@ -337,6 +347,7 @@ export function searchLossPaths(
         parentIndex: currentIndex,
         ruleIndex: i,
         depth: nextDepth,
+        afterCheckout: current.afterCheckout || item.phase === "after_checkout",
         mustBePaidSum: nextMustBePaidSum,
         limitedSum: nextLimitedSum,
       });

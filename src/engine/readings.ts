@@ -1,4 +1,4 @@
-import type { GiveawayRule, TestProduct } from "./rules";
+import type { EventPhase, GiveawayRule, TestProduct } from "./rules";
 import {
   DEFAULT_MAX_STATES,
   DEFAULT_MAX_STEPS,
@@ -23,6 +23,7 @@ export interface EvaluateReadingsInput {
   product: Pick<TestProduct, "price" | "cost">;
   floor?: number;
   events: readonly string[];
+  eventPhases?: Readonly<Record<string, EventPhase>>;
   maxSteps?: number;
   maxStates?: number;
   baseRules: readonly GiveawayRule[];
@@ -103,6 +104,7 @@ export function evaluateRuleReadings(
       product: input.product,
       floor,
       events: input.events,
+      ...(input.eventPhases ? { eventPhases: input.eventPhases } : {}),
       maxSteps,
       maxStates,
       rules: combinedRules,

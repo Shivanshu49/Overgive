@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { type Currency, formatMoney } from "@/engine/money";
-import type { GiveawayRule } from "@/engine/rules";
+import type { EventPhase, GiveawayRule } from "@/engine/rules";
 import type { SearchResult } from "@/engine/search";
 import {
   type ExampleOutcome,
@@ -22,6 +22,7 @@ export interface SharedLimitPanelProps {
   floor: number;
   maxSteps: number;
   events: readonly string[];
+  eventPhases?: Readonly<Record<string, EventPhase>>;
   rules: readonly GiveawayRule[];
 }
 
@@ -119,6 +120,7 @@ export function SharedLimitPanel({
   floor,
   maxSteps,
   events,
+  eventPhases,
   rules,
 }: SharedLimitPanelProps) {
   const [customExamples, setCustomExamples] = useState<NormalExampleSequence[]>([]);
@@ -146,10 +148,11 @@ export function SharedLimitPanel({
         floor,
         maxSteps,
         events,
+        eventPhases,
         rules,
         budget: plan.budget,
       }),
-    [price, cost, floor, maxSteps, events, rules, plan.budget],
+    [price, cost, floor, maxSteps, events, eventPhases, rules, plan.budget],
   );
 
   const [workerSearchState, setWorkerSearchState] = useState<{
@@ -164,6 +167,7 @@ export function SharedLimitPanel({
         product: { price, cost },
         floor,
         events,
+        ...(eventPhases ? { eventPhases } : {}),
         maxSteps,
         rules,
       },
@@ -185,7 +189,7 @@ export function SharedLimitPanel({
       active = false;
       handle.cancel();
     };
-  }, [price, cost, floor, maxSteps, events, rules, plan.budget, searchKey]);
+  }, [price, cost, floor, maxSteps, events, eventPhases, rules, plan.budget, searchKey]);
 
   const searchWithBudget =
     workerSearchState?.key === searchKey ? workerSearchState.result : null;

@@ -9,7 +9,7 @@ import {
   totalAgentInstructionChars,
 } from "@/shared/agent-types";
 import { type Currency, formatMoney } from "@/engine/money";
-import type { GiveawayRule } from "@/engine/rules";
+import { type EventPhase, type GiveawayRule } from "@/engine/rules";
 import {
   type SearchProgress,
   type SearchResult,
@@ -118,6 +118,9 @@ export function AgentTestWorkspace({
   const [floor, setFloor] = useState<number>(SAMPLE_AGENT_SCENARIO.floor);
   const [maxSteps, setMaxSteps] = useState<number>(SAMPLE_AGENT_SCENARIO.maxSteps);
   const [events, setEvents] = useState<string[]>([...SAMPLE_AGENT_SCENARIO.events]);
+  const [eventPhases, setEventPhases] = useState<Record<string, EventPhase>>(
+    () => ({ ...SAMPLE_AGENT_SCENARIO.eventPhases }),
+  );
   const [rules, setRules] = useState<GiveawayRule[]>([...SAMPLE_AGENT_SCENARIO.rules]);
 
   const [agents, setAgents] = useState<AgentInstructionInput[]>(() =>
@@ -159,6 +162,7 @@ export function AgentTestWorkspace({
           },
           floor: SAMPLE_AGENT_SCENARIO.floor,
           events: SAMPLE_AGENT_SCENARIO.events,
+          eventPhases: SAMPLE_AGENT_SCENARIO.eventPhases,
           maxSteps: SAMPLE_AGENT_SCENARIO.maxSteps,
           rules: SAMPLE_AGENT_SCENARIO.rules,
         })
@@ -243,6 +247,7 @@ export function AgentTestWorkspace({
       floor: number;
       maxSteps: number;
       events: readonly string[];
+      eventPhases: Readonly<Record<string, EventPhase>>;
       rules: readonly GiveawayRule[];
     }) => {
       workerHandleRef.current?.cancel();
@@ -256,6 +261,7 @@ export function AgentTestWorkspace({
           product: { price: params.price, cost: params.cost },
           floor: params.floor,
           events: params.events,
+          eventPhases: params.eventPhases,
           maxSteps: params.maxSteps,
           rules: params.rules,
         },
@@ -560,6 +566,7 @@ export function AgentTestWorkspace({
         floor={floor}
         maxSteps={maxSteps}
         events={events}
+        eventPhases={eventPhases}
         rules={rules}
         canRunSearch={canRunSearchWithReviews(reviewItems)}
         searchDisabledReason={
@@ -579,12 +586,24 @@ export function AgentTestWorkspace({
           setEvents(nextEvents);
           clearResult();
         }}
+        onEventPhasesChange={(nextPhases) => {
+          setEventPhases(nextPhases);
+          clearResult();
+        }}
         onRulesChange={(nextRules) => {
           setRules(nextRules);
           clearResult();
         }}
         onRunSearch={() =>
-          executeSearch({ price, cost, floor, maxSteps, events, rules })
+          executeSearch({
+            price,
+            cost,
+            floor,
+            maxSteps,
+            events,
+            eventPhases,
+            rules,
+          })
         }
         isSearching={isSearching}
         isPrimarySearchCta={activePrimaryCta === "find-loss-path"}
@@ -662,6 +681,7 @@ export function AgentTestWorkspace({
                 floor={floor}
                 maxSteps={maxSteps}
                 events={events}
+                eventPhases={eventPhases}
                 rules={rules}
                 unclearRules={unclearRules}
               />
@@ -675,6 +695,7 @@ export function AgentTestWorkspace({
               floor={floor}
               maxSteps={maxSteps}
               events={events}
+              eventPhases={eventPhases}
               rules={rules}
             />
           </ScrollReveal>
@@ -686,6 +707,7 @@ export function AgentTestWorkspace({
               floor={floor}
               agents={agents}
               confirmedRules={rules}
+              eventPhases={eventPhases}
               targetPath={result.shortest}
               recordedExample={autoRunOnMount ? SAMPLE_RECORDED_REPLAY : null}
               isPrimaryCta={activePrimaryCta === "run-replay"}
