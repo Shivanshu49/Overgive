@@ -34,6 +34,57 @@ test.describe("Stage 2: Agent path browser tests", () => {
     expect(apiRequests).toEqual([]);
   });
 
+  test("1b. Sample result appears first without scrolling at 1280x800 and 375x812 while Edit this test starts closed", async ({
+    page,
+  }) => {
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/agent-test/sample");
+
+      const headline = page.getByTestId("sample-result-headline");
+      await expect(headline).toBeVisible();
+      await expect(headline).toHaveText(
+        "Each agent followed its rule. Together they lost ₹50.00.",
+      );
+
+      // Must be visible in initial viewport without scrolling
+      const scrollY = await page.evaluate(() => window.scrollY);
+      expect(scrollY).toBe(0);
+      const box = await headline.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.y).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+
+      // 3 steps appear in checkout-first order: PROMO -> LATE_DELIVERY -> SUPPORT
+      const rows = page.getByTestId("search-result-view").locator("tbody tr");
+      await expect(rows.nth(1)).toContainText("PROMO");
+      await expect(rows.nth(1)).toContainText("₹150.00");
+      await expect(rows.nth(2)).toContainText("LATE_DELIVERY");
+      await expect(rows.nth(2)).toContainText("₹50.00");
+      await expect(rows.nth(3)).toContainText("SUPPORT");
+      await expect(rows.nth(3)).toContainText("-₹50.00");
+
+      // Suggested ₹150.00 budget appears before closed Edit this test section
+      await expect(page.getByTestId("shared-limit-budget")).toContainText(
+        "₹150.00",
+      );
+      const editToggle = page
+        .getByTestId("edit-test-section")
+        .getByRole("button", { name: "Edit this test" });
+      await expect(editToggle).toHaveAttribute("aria-expanded", "false");
+      await expect(page.getByTestId("instructions-panel")).toHaveCount(0);
+    }
+
+    // Normal /agent-test route keeps instructions and rule form at the top
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/agent-test");
+    await expect(page.getByTestId("instructions-panel")).toBeVisible();
+    await expect(page.getByTestId("edit-test-section")).toHaveCount(0);
+  });
+
   test("2 & 3. Rule form add, edit, delete, select events, and step-by-step profit", async ({
     page,
   }) => {

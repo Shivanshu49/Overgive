@@ -12,6 +12,7 @@ export interface SearchResultViewProps {
   price: number;
   cost: number;
   heading?: string;
+  isSampleFirstView?: boolean;
 }
 
 const TYPE_LABELS: Record<GiveawayType, string> = {
@@ -168,8 +169,14 @@ export function SearchResultView({
   price,
   cost,
   heading = "Search result",
+  isSampleFirstView = false,
 }: SearchResultViewProps) {
   const headline = describeSearchHeadline(result, currency);
+  const worstProfit = result.largest?.profit ?? result.base;
+  const displayTitle =
+    isSampleFirstView && result.status === "LEAK_FOUND" && worstProfit < 0
+      ? `Each agent followed its rule. Together they lost ${formatMoney(Math.abs(worstProfit), currency)}.`
+      : headline.title;
 
   const toneStyles =
     headline.tone === "loss"
@@ -210,9 +217,19 @@ export function SearchResultView({
         data-tone={headline.tone}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="cf-heading-2" style={{ color: toneStyles.ink }}>
-            {headline.title}
-          </h2>
+          {isSampleFirstView ? (
+            <h1
+              className="cf-heading-1"
+              style={{ color: toneStyles.ink }}
+              data-testid="sample-result-headline"
+            >
+              {displayTitle}
+            </h1>
+          ) : (
+            <h2 className="cf-heading-2" style={{ color: toneStyles.ink }}>
+              {displayTitle}
+            </h2>
+          )}
           <span
             className="cf-pop inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium"
             style={{
