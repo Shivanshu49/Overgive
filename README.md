@@ -28,22 +28,25 @@
 
 Each AI agent follows its own rule, but together the discount, refund and credit can give away more than the shop approved.
 
+A customer buys a ₹1,000.00 product that costs the shop ₹750.00. Three agents each give ₹100.00:
+
 | Item | Amount |
 | --- | ---: |
-| List price minus product cost (₹1,000.00 minus ₹750.00) | ₹250.00 |
+| Profit before giveaways | ₹250.00 |
 | Promo discount | -₹100.00 |
 | Late-delivery refund | -₹100.00 |
-| Support credit used | -₹100.00 |
-| Final profit on the order | -₹50.00 loss |
+| Support credit | -₹100.00 |
+| **Final profit** | **-₹50.00** |
 
-No single rule caused this loss. The three valid rules combined on one order to cause it.
+Any two of these still leave ₹50.00 profit. All three together lose money, and no single agent can see it.
 
-Overgive is not the only tool around store margin or AI testing, but existing tools leave a gap between separate policies:
+Other tools solve nearby problems:
 
-- Profit analytics dashboards report margin loss after orders already closed. They do not test agent rules before launch.
-- AI evaluation and red-teaming tools test one prompt or one agent at a time. They miss losses caused when separate agents act on the same order.
-- Commerce promo engines block coupon stacking inside one store system. They do not account for late-delivery refunds or support credits from separate agents.
-- Overgive tests discount, refund and support credit rules together before launch. It suggests one shared per-order budget and reads past order CSV files locally inside your browser.
+- **Profit dashboards** show the loss after the order closes.
+- **AI testing tools** usually check how an agent behaves, not the combined cost of several agents on one order.
+- **Promo engines** control coupon stacking, but usually do not count refunds and support credits.
+
+Overgive checks all three together before launch, then suggests one shared limit per order.
 
 ## Quick start
 
@@ -62,13 +65,13 @@ For optional Claude API extraction, live agent replay, Upstash Redis rate limits
 
 ## Features
 
-- Paste separate instructions for each agent to extract giveaway rules beside verbatim quotes and unparsed lines, or enter rules directly in the form.
-- Confirm, edit or remove every extracted rule before search runs, and compare multiple readings when wording is unclear.
-- Search permitted rule combinations in a browser Web Worker to find the shortest and largest loss paths up to 6 steps and 200,000 states.
-- Compute a suggested shared per-order budget that reserves full amounts for must-be-paid rules and lists normal giveaways reduced by the budget.
-- Replay a loss path across isolated agents in an in-memory fake shop. Non-Claude runs stay labeled Example run.
-- Load `orders.csv` and `giveaways.csv` (up to 5 MB and 50,000 rows each) in a browser Web Worker with zero uploads or silent row drops.
-- Inspect step-by-step calculations for each past order and jump from any combined-leak source group into the rule form with source names pre-filled locally.
+- **Paste your agent instructions.** Overgive finds the giveaway rules and shows the exact quote for each one.
+- **Stay in control.** Confirm, edit or remove each rule before the search starts.
+- **Find the loss.** See the shortest and the largest combination of rules that loses money.
+- **Get a shared limit.** See a suggested budget per order and which giveaways it reduces.
+- **Replay the loss.** Test if separate agents cause it in a fake shop, or inspect the sample Example run.
+- **Check past orders.** Load two CSV files to find combined losses that already happened. The files stay in your browser.
+- **See the math.** Open any past order to see each step of the calculation.
 
 ## Screenshots
 
@@ -108,7 +111,7 @@ flowchart LR
   C --> H["Past-order leak report"]
 ```
 
-Both paths share one pure TypeScript engine in `src/engine/` with exact integer minor units (paise or cents) and zero network, clock, random or AI calls. The engine always decides whether a leak exists.
+Both paths share one pure TypeScript engine in `src/engine/` with exact integer minor units (paise or cents) and zero network, clock, random or AI calls. AI can read the rules, but only the engine decides if there is a loss.
 
 Honest limits and recorded results:
 
@@ -118,7 +121,7 @@ Honest limits and recorded results:
 
 ## Contributing
 
-- Run `npm run check` and `npm run test:e2e` before you open a pull request.
+- Run `npm run check`, `npx playwright install chromium` (first run only) and `npm run test:e2e` before you open a pull request.
 - Follow the project scope and pure engine boundaries in [AGENTS.md](AGENTS.md) and [docs/02-ARCHITECTURE.md](docs/02-ARCHITECTURE.md).
 - Do not commit secrets, `.env` files or real customer CSV files.
 

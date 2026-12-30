@@ -5,9 +5,10 @@ This file records the exact boundaries of Overgive and what is measured in this 
 ## Honest limits
 
 - Profit in Overgive equals list price minus product cost minus giveaways (discounts, refunds and used credits). It excludes shipping, payment fees, tax and ad spend.
-- Loss-path search evaluates only the rules you confirm and the events you select, up to `maxSteps` (default 6) and 200,000 states. Overgive never claims a setup is safe or that no leaks are possible outside those bounds.
+- Loss-path search evaluates only the rules you confirm and the events you select, up to 6 steps by default (`maxSteps`) and 200,000 states. Overgive never claims a setup is safe or that no leaks are possible outside those bounds.
 - Shared per-order limits are suggestions only. Overgive does not connect to or enforce limits in a live store.
 - Past-order analysis evaluates one order at a time. It cannot prove how a customer will act under a different policy.
+- Browser CSV import accepts up to 5 MB and 50,000 rows per file (`orders.csv` and `giveaways.csv`). Larger files stop before parsing.
 - Store CSV exports vary across platforms. Overgive uses its own CSV format with downloadable templates until anonymized store exports are tested.
 - Thirty benchmark sets (20 open and 10 closed) is a small evaluation sample.
 
