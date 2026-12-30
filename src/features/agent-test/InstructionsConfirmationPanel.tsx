@@ -446,7 +446,7 @@ export function InstructionsConfirmationPanel({
 
           <div className="space-y-3">
             {reviewItems.map((item, idx) => {
-              const amountLabel =
+              const baseAmountLabel =
                 item.rule.amount.kind === "fixed"
                   ? formatMoney(item.rule.amount.minor, currency)
                   : `${item.rule.amount.percent}%${
@@ -454,6 +454,9 @@ export function InstructionsConfirmationPanel({
                         ? ` (max ${formatMoney(item.rule.amount.maxMinor, currency)})`
                         : ""
                     }`;
+              const amountLabel = item.rule.upTo
+                ? `Up to ${baseAmountLabel}`
+                : baseAmountLabel;
               const isEditing =
                 editingKey === item.key && editDraft !== null && editorMotion.isMounted;
               const isConfirmCtaPrimary =
@@ -615,6 +618,22 @@ export function InstructionsConfirmationPanel({
                             />
                           </label>
                         </div>
+                      </div>
+                      <div className="mt-3">
+                        <label className="cf-chip text-xs">
+                          <input
+                            type="checkbox"
+                            checked={editDraft.upTo}
+                            onChange={(e) =>
+                              setEditDraft({
+                                ...editDraft,
+                                upTo: e.target.checked,
+                              })
+                            }
+                            className="h-4 w-4 accent-[var(--accent)]"
+                          />
+                          <span>Up to this amount (any amount up to this maximum)</span>
+                        </label>
                       </div>
                       {editError && (
                         <p className="mt-2 text-xs" style={{ color: "var(--status-loss-ink)" }}>

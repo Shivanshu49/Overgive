@@ -543,7 +543,7 @@ export function RuleForm({
               </thead>
               <tbody>
                 {rules.map((rule) => {
-                  const amountLabel =
+                  const baseAmountLabel =
                     rule.amount.kind === "fixed"
                       ? formatMoney(rule.amount.minor, currency)
                       : `${rule.amount.percent}%${
@@ -551,6 +551,9 @@ export function RuleForm({
                             ? ` (max ${formatMoney(rule.amount.maxMinor, currency)})`
                             : ""
                         }`;
+                  const amountLabel = rule.upTo
+                    ? `Up to ${baseAmountLabel}`
+                    : baseAmountLabel;
                   const mustBePaid = isRuleMustBePaid(rule);
                   return (
                     <tr
@@ -763,6 +766,22 @@ export function RuleForm({
                     setDraft({ ...draft, maxUsesText: e.target.value })
                   }
                 />
+              </div>
+
+              <div className="sm:col-span-2 lg:col-span-3">
+                <label className="cf-chip text-sm">
+                  <input
+                    type="checkbox"
+                    checked={draft.upTo}
+                    onChange={(e) =>
+                      setDraft({ ...draft, upTo: e.target.checked })
+                    }
+                    className="h-4 w-4 accent-[var(--accent)]"
+                  />
+                  <span>
+                    Up to this amount (search uses the maximum; replay accepts any amount from 1 minor unit up to this maximum)
+                  </span>
+                </label>
               </div>
             </div>
 

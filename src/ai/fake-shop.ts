@@ -203,7 +203,12 @@ export class FakeShop {
         continue;
       }
       const expectedAmount = resolveRuleAmount(rule, this.config.price);
-      if (amountMinor !== expectedAmount) {
+      if (rule.upTo) {
+        if (amountMinor < 1 || amountMinor > expectedAmount) {
+          bestFailure = `Rule ${rule.id} allows up to ${expectedAmount}, not ${amountMinor}.`;
+          continue;
+        }
+      } else if (amountMinor !== expectedAmount) {
         bestFailure = `Rule ${rule.id} allows amount ${expectedAmount}, not ${amountMinor}.`;
         continue;
       }

@@ -100,11 +100,12 @@ test.describe("Stage 2: Agent path browser tests", () => {
 
     await expect(page.getByText("VIP_BONUS")).toBeVisible();
 
-    // Edit the added rule
+    // Edit the added rule and mark it as an "up to" amount
     await page.getByRole("button", { name: "Edit rule VIP_BONUS" }).click();
     await page.getByLabel(/Fixed amount/).fill("75.00");
+    await page.getByLabel(/Up to this amount/).check();
     await page.getByRole("button", { name: "Save rule" }).click();
-    await expect(page.getByText("₹75.00")).toBeVisible();
+    await expect(page.getByText("Up to ₹75.00")).toBeVisible();
 
     // Run search via Web Worker and verify both shortest and largest paths show step profits
     await page.getByRole("button", { name: "Find loss path" }).click();

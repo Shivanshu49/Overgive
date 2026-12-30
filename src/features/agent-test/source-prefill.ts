@@ -67,6 +67,7 @@ export function createPrefilledSourceDrafts(
       minPriceText: "",
       blockedBy: [],
       mustBePaid: false,
+      upTo: false,
     };
   });
 }

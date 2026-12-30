@@ -62,6 +62,7 @@ export const RuleSchema = z.object({
     .optional(),
   blockedBy: z.array(z.string().trim().min(1)).default([]),
   mustBePaid: z.boolean().optional(),
+  upTo: z.boolean().optional(),
 });
 
 export const TestProductSchema = z.object({
